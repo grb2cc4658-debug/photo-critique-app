@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "13";
+  const APP_VERSION = "14";
 
   const state = {
     photoDataUrl: "",

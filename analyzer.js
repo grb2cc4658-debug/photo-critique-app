@@ -184,82 +184,86 @@
     return words.some(function (word) { return text.indexOf(word) >= 0; });
   }
 
+  function relativeTone(stats) {
+    const brightness = Math.max(stats.brightness, 1);
+    const detailScale = Math.max(stats.brightness, 36) / 110;
+    return {
+      contrast: stats.contrast / brightness,
+      sharpness: stats.sharpness / detailScale,
+      edgeMean: stats.edgeMean / detailScale,
+      detailP95: stats.detailP95 / detailScale,
+    };
+  }
+
   function scorePhoto(stats, caption, meta) {
     const graphic = captionHas(caption, ["イラスト", "グラフィック", "図形", "単純化", "写真というより", "記号的"]);
     const blurred = captionHas(caption, ["ピンボケ", "手ブレ", "焦点が合っていない", "ピントが外れ", "ピントが甘い", "主題がぼけ", "顔がぼけ", "全体がぼけ", "全体にぼけ"]);
     const weakSubject = captionHas(caption, ["主題がはっきりしない", "何が主題", "主題が弱い", "散漫"]);
-    const clipped = captionHas(caption, ["白飛び", "飛んでいる", "黒つぶれ"]);
-    const unique = captionHas(caption, ["独自", "珍しい", "一瞬", "決定的", "視線", "物語"]);
+    const clippedHighlight = captionHas(caption, ["白飛び", "飛んでいる"]);
+    const crushedSubject = captionHas(caption, ["主題が黒つぶれ", "顔が黒つぶれ", "何も見えない"]);
+    const unique = captionHas(caption, ["独自", "珍しい", "決定的瞬間", "この写真でしか"]);
+    const modeledLight = captionHas(caption, ["逆光", "サイド", "陰影", "立体", "リム", "斜光"]);
+    const flatLight = captionHas(caption, ["平坦", "均一", "のっぺり"]);
     const landscape = meta && meta.genre === "landscape";
     const portrait = meta && meta.genre === "portrait";
+    const tone = relativeTone(stats);
 
-    let composition = 15;
-    if (stats.centerShare >= 0.12 && stats.centerShare <= 0.28) composition += 2;
-    else if (stats.centerShare > 0.36) composition -= 3;
-    else if (stats.centerShare < 0.08) composition -= 2;
-    if (stats.balance > 0.92) composition += 1;
-    if (stats.maxEdgeShare < 0.26) composition += 1;
-    if (stats.edgeMean < 2.2) composition -= 3;
-    if (weakSubject) composition -= 3;
+    let composition = 16;
+    if (stats.centerShare >= 0.12 && stats.centerShare <= 0.30) composition += 1;
+    else if (stats.centerShare > 0.38) composition -= 2;
+    else if (stats.centerShare < 0.08) composition -= 1;
+    if (stats.balance > 0.90) composition += 1;
+    if (stats.maxEdgeShare < 0.28) composition += 1;
+    if (tone.edgeMean < 2.0 && tone.detailP95 < 8) composition -= 2;
+    if (weakSubject) composition -= 2;
     if (graphic) composition -= 2;
-    if (landscape && stats.centerShare >= 0.14 && stats.centerShare <= 0.24 && stats.edgeMean > 8) composition += 1;
+    if (landscape && stats.centerShare >= 0.14 && stats.centerShare <= 0.26) composition += 1;
     if (portrait && captionHas(caption, ["顔", "瞳", "目", "肖像"])) composition += 1;
-    if (stats.detailP95 < 10 || blurred) composition -= 1;
-    if (composition >= 20 && unique && !weakSubject && !graphic && !blurred) composition += 2;
-    composition = clamp(composition, 6, 25);
+    if (blurred) composition -= 2;
+    if (composition >= 19 && unique && !weakSubject && !graphic && !blurred) composition += 1;
+    composition = clamp(composition, 8, 24);
 
-    let light = 14;
-    if (stats.contrast >= 42 && stats.contrast <= 68) light += 2;
-    else if (stats.contrast < 28) light -= 3;
-    else if (stats.contrast < 36) light -= 2;
-    else if (stats.contrast > 82) light -= 2;
-    if (stats.brightness < 55 || stats.brightness > 190) light -= 3;
-    else if (stats.brightness < 75 || stats.brightness > 175) light -= 2;
-    if (stats.highlightRatio > 0.04) light -= 3;
-    else if (stats.highlightRatio > 0.012) light -= 2;
-    if (stats.shadowRatio > 0.10) light -= 3;
-    else if (stats.shadowRatio > 0.035) light -= 2;
-    if (clipped) light -= 2;
-    if (graphic) light -= 3;
-    if (captionHas(caption, ["平坦", "方向", "立体", "陰影", "逆光", "サイド"])) {
-      if (captionHas(caption, ["平坦", "均一", "方向が"])) light -= 1;
-      else light += 1;
-    }
-    if (
-      stats.contrast >= 46 && stats.contrast <= 64 &&
-      stats.highlightRatio < 0.008 && stats.shadowRatio < 0.02 &&
-      !graphic && !clipped
-    ) light += 2;
-    if (light >= 20 && unique && !graphic && !clipped) light += 2;
-    light = clamp(light, 6, 25);
+    let light = 16;
+    if (tone.contrast >= 0.32 && tone.contrast <= 0.72) light += 2;
+    else if (tone.contrast >= 0.24) light += 1;
+    else if (tone.contrast < 0.18) light -= 2;
+    if (stats.highlightRatio > 0.10) light -= 2;
+    else if (stats.highlightRatio > 0.05) light -= 1;
+    if (stats.shadowRatio > 0.38 && tone.detailP95 < 10) light -= 2;
+    else if (stats.shadowRatio > 0.26 && tone.sharpness < 8) light -= 1;
+    if (clippedHighlight) light -= 1;
+    if (crushedSubject) light -= 2;
+    if (graphic) light -= 2;
+    if (modeledLight && !flatLight) light += 1;
+    else if (flatLight) light -= 1;
+    if (light >= 19 && unique && !graphic && !clippedHighlight) light += 1;
+    light = clamp(light, 8, 24);
 
-    let color = 15;
-    if (stats.saturation >= 0.18 && stats.saturation <= 0.42) color += 1;
-    else if (stats.saturation < 0.12) color -= 3;
-    else if (stats.saturation < 0.18) color -= 2;
-    if (stats.saturation > 0.70) color -= landscape ? 2 : 3;
-    else if (stats.saturation > 0.58) color -= landscape ? 1 : 3;
-    else if (stats.saturation > 0.48) color -= 2;
-    if (Math.abs(stats.warmth) > 55) color -= landscape || portrait ? 1 : 2;
-    else if (Math.abs(stats.warmth) > 38) color -= 1;
-    if (stats.contrast >= 40 && stats.contrast <= 70) color += 1;
-    else if (stats.contrast < 28) color -= 2;
+    let color = 16;
+    if (stats.saturation >= 0.16 && stats.saturation <= 0.50) color += 1;
+    else if (stats.saturation < 0.10) color -= 2;
+    if (stats.saturation > 0.72) color -= landscape ? 1 : 2;
+    else if (stats.saturation > 0.60) color -= 1;
+    if (Math.abs(stats.warmth) > 62) color -= 1;
+    if (tone.contrast >= 0.30 && tone.contrast <= 0.74) color += 1;
+    else if (tone.contrast < 0.18) color -= 1;
     if (graphic) color -= 2;
-    if (color >= 18 && unique && !graphic) color += 2;
-    color = clamp(color, 6, 25);
+    if (captionHas(caption, ["対比", "統一", "トーン"])) color += 1;
+    if (color >= 19 && unique && !graphic) color += 1;
+    color = clamp(color, 8, 24);
 
-    let emotion = 13;
-    if (captionHas(caption, ["主題", "顔", "人物", "肖像", "視線"])) emotion += 2;
+    let emotion = 15;
+    if (captionHas(caption, ["主題", "顔", "人物", "肖像", "視線"])) emotion += 1;
     if (captionHas(caption, ["雰囲気", "印象", "物語"])) emotion += 1;
     if (unique) emotion += 1;
-    if (composition >= 18 && light >= 18 && color >= 18) emotion += 2;
-    if (weakSubject) emotion -= 3;
-    if (graphic) emotion -= 4;
-    if (blurred || stats.detailP95 < 10) emotion -= 2;
+    if (composition >= 18 && color >= 18) emotion += 1;
+    if (modeledLight) emotion += 1;
+    if (weakSubject) emotion -= 2;
+    if (graphic) emotion -= 3;
+    if (blurred) emotion -= 2;
     if (portrait && captionHas(caption, ["目", "瞳", "表情"])) emotion += 1;
-    emotion = Math.min(emotion, composition + 1, light + 1, color + 1);
-    if (emotion >= 20 && unique && composition >= 21 && light >= 21 && color >= 21) emotion += 2;
-    emotion = clamp(emotion, 5, 25);
+    emotion = Math.min(emotion, Math.max(composition, light, color) + 2);
+    emotion = clamp(emotion, 8, 24);
 
     let scores = {
       composition: composition,
@@ -269,12 +273,15 @@
     };
     let total = composition + light + color + emotion;
     const strongCount = [composition, light, color, emotion].filter(function (score) { return score >= 22; }).length;
-    if (total >= 95 && (strongCount < 4 || emotion < 23)) {
+    if (total >= 95 && (strongCount < 4 || emotion < 23 || !unique)) {
       scores = pullDown(scores, 94);
       total = scores.composition + scores.light + scores.color + scores.emotion;
     }
-    if (total >= 90 && (strongCount < 3 || emotion < 22 || graphic)) {
+    if (total >= 90 && (strongCount < 3 || emotion < 22 || graphic || !unique || composition < 21 || light < 21)) {
       scores = pullDown(scores, 89);
+    }
+    if (total >= 85 && (graphic || weakSubject || blurred)) {
+      scores = pullDown(scores, 84);
     }
     return scores;
   }
@@ -322,7 +329,7 @@
     const colorSeen = pickCaption(caption, ["色"], ["配色", "彩度", "色数"]);
     const moodSeen = pickCaption(caption, ["雰囲気", "感動"], ["雰囲気", "印象", "瞬間"]);
     const compGood = stats.centerShare <= 0.28 ? "主題の位置に大きな破綻はない" : "中央への寄りが強く、画面が単調";
-    const lightGood = stats.highlightRatio < 0.02 && stats.shadowRatio < 0.04 ? "白飛びと黒つぶれは抑えられている" : "明部か暗部に逃げがある";
+    const lightGood = stats.highlightRatio < 0.08 ? "光の方向と明暗が作品の空気を作っている" : "ハイライトの飛びが主題を弱めている";
     const colorGood = stats.saturation >= 0.18 && stats.saturation <= 0.48 ? "色の暴れは少ない" : "彩度か色温度に偏りがある";
     const emotionGood = scores.emotion >= 18 ? "見る理由が画面に残っている" : "この写真でなければ成立しない強さが弱い";
     function shortNote(text, fallback) {
@@ -337,8 +344,8 @@
       },
       light: {
         good: shortNote(lightSeen, lightGood),
-        bad: scores.light >= 20 ? "光の方向と立体感が作品の決め手まで届いていない" : "光の当たり方と明暗の設計が甘い",
-        fix: "被写体に当たる光の向きを決め、ハイライトとシャドウを撮り直す",
+        bad: scores.light >= 20 ? "光の方向と立体感が作品の決め手まで届いていない" : "光が被写体の表情や立体感まで届いていない",
+        fix: "被写体に当たる光の向きと陰影を決め、作品の空気に合わせて撮る",
       },
       color: {
         good: shortNote(colorSeen, colorGood),
