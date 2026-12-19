@@ -1,6 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v2";
+  const APP_VERSION = "12";
 
   const state = {
     photoDataUrl: "",
@@ -177,6 +178,7 @@
       (meta.photoDataUrl ? '<img class="result-photo" src="' + meta.photoDataUrl + '" alt="講評した写真" />' : "") +
       '<div class="persona-chip">' + result.persona.role + " " + result.persona.name + " ・ " + result.persona.tone + "</div>" +
       "<h2>" + result.total + "点 / 100</h2>" +
+      '<p class="lead">採点基準: 写真審査の厳しい基準</p>' +
       '<p class="lead">' + (meta.title || "無題") + (meta.photographer ? " ／ 撮影 " + meta.photographer : "") + "</p>" +
       (result.seen ? '<p class="lead">AIが見た内容: ' + result.seen + "</p>" : "") +
       '<div class="bars">' + bars + "</div>" +
@@ -532,13 +534,29 @@
     });
   }
 
+  async function ensureFreshApp() {
+    try {
+      const response = await fetch("./version.json?ts=" + Date.now(), { cache: "no-store" });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (data && data.version && data.version !== APP_VERSION) {
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(function (key) { return caches.delete(key); }));
+        }
+        location.replace("./index.html?v=" + encodeURIComponent(data.version));
+      }
+    } catch (error) {}
+  }
+
   function init() {
     fillGenreOptions();
     renderHomeCategories();
     ensureHelpScreen();
     bind();
+    ensureFreshApp();
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=" + APP_VERSION, { updateViaCache: "none" }).catch(function () {});
     }
   }
 

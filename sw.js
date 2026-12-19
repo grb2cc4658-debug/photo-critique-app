@@ -1,12 +1,13 @@
-const CACHE = "photo-critique-v11";
+const CACHE = "photo-critique-v12";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=11",
-  "./app.js?v=11",
-  "./critique.js?v=11",
-  "./analyzer.js?v=11",
+  "./styles.css?v=12",
+  "./app.js?v=12",
+  "./critique.js?v=12",
+  "./analyzer.js?v=12",
   "./manifest.webmanifest",
+  "./version.json",
   "./icons/icon.svg",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -36,7 +37,7 @@ self.addEventListener("fetch", function (event) {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   event.respondWith(
-    fetch(event.request).then(function (response) {
+    fetch(event.request, { cache: "no-store" }).then(function (response) {
       const copy = response.clone();
       caches.open(CACHE).then(function (cache) { cache.put(event.request, copy); });
       return response;
