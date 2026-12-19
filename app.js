@@ -1,7 +1,9 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "18";
+  const APP_VERSION = "19";
+  const CARD_FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif';
+  const COMMENT_FONT = '"Yomogi", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif';
 
   const state = {
     photoDataUrl: "",
@@ -358,66 +360,91 @@
     return { r: r, g: g, b: b, sat: sat / n, gray: sat / n < 0.12 };
   }
 
+  function cardFont(weight, size) {
+    return weight + " " + size + "px " + CARD_FONT;
+  }
+
+  async function ensureCardFonts() {
+    if (!document.fonts || !document.fonts.load) return;
+    try {
+      await Promise.all([
+        document.fonts.load(cardFont(400, 18)),
+        document.fonts.load(cardFont(500, 22)),
+        document.fonts.load(cardFont(700, 30)),
+        document.fonts.load(cardFont(700, 92)),
+        document.fonts.load('400 30px "Yomogi"'),
+      ]);
+    } catch (error) {}
+  }
+
   function cardTheme(band, photo) {
     if (band === "love") {
       return {
-        bg: "#fff6f9",
+        bg: "#fff4f8",
         panel: "#ffffff",
-        header: "#f4c2d4",
-        banner: "#f7d3e0",
-        text: "#4a3040",
-        muted: "#8a6172",
-        accent: "#c4537c",
-        score: "#9d2f5c",
-        line: "#f3c6d6",
-        chip: "#fff0f5",
-        photoBg: "#ffe8f0",
+        header: "#f7b7cc",
+        banner: "#ffd6e6",
+        text: "#5a3144",
+        muted: "#9a6178",
+        accent: "#e25b8a",
+        score: "#c43d72",
+        line: "#f6c9d8",
+        chip: "#fff0f6",
+        photoBg: "#ffe8f1",
+        comment: "#c4537c",
+        headerInk: "#5a3144",
       };
     }
     if (band === "osaka") {
       return {
-        bg: "#101114",
-        panel: "#181a1f",
-        header: "#1d2430",
-        banner: "#243044",
-        text: "#f3f5f8",
-        muted: "#b7c0cc",
-        accent: "#d7dee8",
-        score: "#ffffff",
-        line: "#2c3442",
-        chip: "#222833",
-        photoBg: "#0b0c0e",
+        bg: "#fff6ee",
+        panel: "#ffffff",
+        header: "#ffb48c",
+        banner: "#ffd8bc",
+        text: "#4a3428",
+        muted: "#8a6a58",
+        accent: "#e07a45",
+        score: "#c45a28",
+        line: "#f0d3c0",
+        chip: "#fff4ec",
+        photoBg: "#f8ebe1",
+        comment: "#c45a28",
+        headerInk: "#4a3428",
       };
     }
-    const sample = photo ? samplePhotoColors(photo) : { r: 70, g: 110, b: 160, sat: 0.2, gray: false };
+    const sample = photo ? samplePhotoColors(photo) : { r: 120, g: 160, b: 200, sat: 0.2, gray: false };
     if (sample.gray) {
       return {
-        bg: "#eef3f8",
+        bg: "#f3f8fd",
         panel: "#ffffff",
-        header: "#16365c",
-        banner: "#1f4f86",
-        text: "#16324f",
+        header: "#9ec4e6",
+        banner: "#d7e9f8",
+        text: "#1d3d5c",
         muted: "#5d7388",
-        accent: "#1f4f86",
-        score: "#ffffff",
+        accent: "#2f6ea8",
+        score: "#1f4f86",
         line: "#d5e2ee",
         chip: "#f4f8fb",
-        photoBg: "#d9e2ea",
+        photoBg: "#e7eef5",
+        comment: "#2f6ea8",
+        headerInk: "#1d3d5c",
       };
     }
-    const accent = "rgb(" + Math.max(40, sample.r - 30) + "," + Math.max(50, sample.g - 20) + "," + Math.min(170, sample.b + 20) + ")";
+    const accent = "rgb(" + Math.max(50, sample.r - 20) + "," + Math.max(70, sample.g - 10) + "," + Math.min(190, sample.b + 30) + ")";
     return {
-      bg: "#f7f1ea",
+      bg: "#f6fbff",
       panel: "#ffffff",
-      header: accent,
-      banner: "rgb(" + Math.min(255, sample.r + 40) + "," + Math.min(255, sample.g + 30) + "," + Math.min(255, sample.b + 40) + ")",
-      text: "#243140",
-      muted: "#6b7784",
+      header: "#a9cceb",
+      banner: "rgb(" + Math.min(255, sample.r + 70) + "," + Math.min(255, sample.g + 60) + "," + Math.min(255, sample.b + 70) + ")",
+      text: "#24384c",
+      muted: "#6b7c8c",
       accent: accent,
-      score: "#1d3348",
-      line: "#eadfd4",
-      chip: "#fffaf6",
-      photoBg: "#efe6dc",
+      score: "#1d4e7a",
+      line: "#dce7f1",
+      chip: "#f7fbfe",
+      photoBg: "#eef4f8",
+      comment: "#2b5f8a",
+      headerInk: "#1d3d5c",
     };
   }
 
@@ -505,26 +532,26 @@
     ctx.fillStyle = theme.bg;
     ctx.fillRect(x, y, w, h);
     const lines = cardCommentLines(result);
-    const ink = theme.text;
+    const ink = theme.comment || theme.accent;
     drawLeaf(ctx, x + 36, y + h / 2, false, theme.accent);
     drawLeaf(ctx, x + w - 36, y + h / 2, true, theme.accent);
     ctx.strokeStyle = theme.accent;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x + 78, y + h / 2 - 28, 22, 16);
+    ctx.lineWidth = 2.4;
+    ctx.strokeRect(x + 78, y + h / 2 - 30, 24, 18);
     ctx.beginPath();
-    ctx.arc(x + 89, y + h / 2 - 20, 4, 0, Math.PI * 2);
+    ctx.arc(x + 90, y + h / 2 - 21, 4.5, 0, Math.PI * 2);
     ctx.stroke();
-    const textX = x + 116;
-    const maxW = w - 116 - 56;
-    let fontSize = 26;
-    ctx.font = fontSize + "px 'Hiragino Mincho ProN', serif";
-    while (fontSize > 18 && (ctx.measureText(lines[0]).width > maxW || ctx.measureText(lines[1]).width > maxW)) {
+    const textX = x + 118;
+    const maxW = w - 118 - 56;
+    let fontSize = 30;
+    ctx.font = "400 " + fontSize + "px " + COMMENT_FONT;
+    while (fontSize > 20 && (ctx.measureText(lines[0]).width > maxW || ctx.measureText(lines[1]).width > maxW)) {
       fontSize -= 1;
-      ctx.font = fontSize + "px 'Hiragino Mincho ProN', serif";
+      ctx.font = "400 " + fontSize + "px " + COMMENT_FONT;
     }
     ctx.fillStyle = ink;
     ctx.fillText(lines[0], textX, y + h / 2 - 8);
-    ctx.fillText(lines[1], textX, y + h / 2 + 28);
+    ctx.fillText(lines[1], textX, y + h / 2 + 30);
   }
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -609,20 +636,19 @@
     });
   }
 
-  function bannerInk(theme, band) {
-    if (band === "osaka") return "#ffffff";
-    if (band === "love") return theme.score;
-    return theme.score === "#ffffff" ? "#ffffff" : theme.score;
+  function bannerInk(theme) {
+    return theme.score;
   }
 
-  function headerInk(band) {
-    return band === "love" ? "#4a3040" : "#ffffff";
+  function headerInk(theme) {
+    return theme.headerInk || theme.text;
   }
 
   async function buildResultCardCanvas() {
     const result = state.currentResult.result;
     const meta = state.currentResult.meta;
     const photo = meta.photoDataUrl ? await loadImage(meta.photoDataUrl) : null;
+    await ensureCardFonts();
     const theme = cardTheme(result.persona.band, photo);
     const sections = critiqueSections(result);
     const width = 1600;
@@ -631,7 +657,7 @@
     const panelX = photoW + 18;
     const panelW = width - panelX - pad;
     const measure = document.createElement("canvas").getContext("2d");
-    measure.font = "18px 'Hiragino Sans', sans-serif";
+    measure.font = cardFont(400, 18);
     let critiqueHeight = 36;
     sections.forEach(function (section) {
       if (section.title) critiqueHeight += 26;
@@ -659,10 +685,10 @@
     roundRect(ctx, panelX, y, panelW, 64, 16);
     ctx.fillStyle = theme.header;
     ctx.fill();
-    ctx.fillStyle = headerInk(result.persona.band);
-    ctx.font = "bold 30px 'Hiragino Sans', sans-serif";
+    ctx.fillStyle = headerInk(theme);
+    ctx.font = cardFont(700, 30);
     ctx.fillText("AI写真採点結果", panelX + 78, y + 42);
-    ctx.strokeStyle = headerInk(result.persona.band);
+    ctx.strokeStyle = headerInk(theme);
     ctx.lineWidth = 3;
     ctx.strokeRect(panelX + 28, y + 20, 28, 22);
     ctx.beginPath();
@@ -673,14 +699,14 @@
     roundRect(ctx, panelX, y, panelW, 150, 18);
     ctx.fillStyle = theme.banner;
     ctx.fill();
-    ctx.fillStyle = bannerInk(theme, result.persona.band);
-    ctx.font = "22px 'Hiragino Sans', sans-serif";
+    ctx.fillStyle = bannerInk(theme);
+    ctx.font = cardFont(500, 22);
     ctx.fillText("総合得点", panelX + 28, y + 38);
-    ctx.font = "bold 92px 'Hiragino Sans', sans-serif";
+    ctx.font = cardFont(700, 92);
     const totalText = String(result.total);
     const totalW = ctx.measureText(totalText).width;
     ctx.fillText(totalText, panelX + (panelW - totalW) / 2 - 18, y + 112);
-    ctx.font = "28px 'Hiragino Sans', sans-serif";
+    ctx.font = cardFont(500, 28);
     ctx.fillText("/100点", panelX + (panelW - totalW) / 2 + totalW - 8, y + 112);
     drawLaurel(ctx, panelX + 58, y + 78, false, ctx.fillStyle);
     drawLaurel(ctx, panelX + panelW - 58, y + 78, true, ctx.fillStyle);
@@ -699,13 +725,13 @@
       ctx.stroke();
       drawCategoryIcon(ctx, category.id, cx + 14, cy + 16, theme.accent);
       ctx.fillStyle = theme.text;
-      ctx.font = "20px 'Hiragino Sans', sans-serif";
+      ctx.font = cardFont(500, 20);
       ctx.fillText(category.name, cx + 44, cy + 34);
       ctx.fillStyle = theme.accent;
-      ctx.font = "bold 30px 'Hiragino Sans', sans-serif";
+      ctx.font = cardFont(700, 30);
       const label = category.score + "/25";
       ctx.fillText(label, cx + cardW - 16 - ctx.measureText(label).width, cy + 68);
-      ctx.font = "16px 'Hiragino Sans', sans-serif";
+      ctx.font = cardFont(500, 16);
       ctx.fillText(scoreLabel(category.score), cx + cardW - 16 - ctx.measureText(scoreLabel(category.score)).width, cy + 34);
     });
 
@@ -713,8 +739,8 @@
     roundRect(ctx, panelX, y, panelW, 42, 12);
     ctx.fillStyle = theme.header;
     ctx.fill();
-    ctx.fillStyle = headerInk(result.persona.band);
-    ctx.font = "bold 22px 'Hiragino Sans', sans-serif";
+    ctx.fillStyle = headerInk(theme);
+    ctx.font = cardFont(700, 22);
     ctx.fillText("講評", panelX + 22, y + 28);
 
     y += 54;
@@ -728,12 +754,12 @@
     sections.forEach(function (section) {
       if (section.title) {
         ctx.fillStyle = theme.accent;
-        ctx.font = "bold 20px 'Hiragino Sans', sans-serif";
+        ctx.font = cardFont(700, 20);
         ctx.fillText(section.title, textX, textY);
         textY += 26;
       }
       ctx.fillStyle = theme.text;
-      ctx.font = "18px 'Hiragino Sans', sans-serif";
+      ctx.font = cardFont(400, 18);
       wrapLines(ctx, section.body, textW).forEach(function (line) {
         ctx.fillText(line, textX, textY);
         textY += 24;
