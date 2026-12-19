@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "23";
+  const APP_VERSION = "24";
   const CARD_FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif';
   const COMMENT_FONT = '"Yomogi", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif';
 
@@ -602,31 +602,35 @@
 
     const lines = cardCommentLines(result);
     const ink = theme.comment || theme.accent;
-    const mid = y + Math.min(h * 0.52, Math.max(78, h / 2));
-    drawLeaf(ctx, x + 46, mid + 10, false, theme.accent);
-    drawLeaf(ctx, x + w - 46, mid + 10, true, theme.accent);
-    drawCameraMark(ctx, x + 88, mid - 36, ink);
+    const mid = y + Math.min(h * 0.54, Math.max(86, h / 2));
+    drawLeaf(ctx, x + 46, mid + 8, false, theme.accent);
+    drawLeaf(ctx, x + w - 46, mid + 4, true, theme.accent);
 
-    const textX = x + 132;
-    const maxW = w - 132 - 78;
+    const maxW = w - 150 - 78;
     let fontSize = 34;
     ctx.font = "400 " + fontSize + "px " + COMMENT_FONT;
     while (fontSize > 22 && (ctx.measureText(lines[0]).width > maxW || ctx.measureText(lines[1]).width > maxW)) {
       fontSize -= 1;
       ctx.font = "400 " + fontSize + "px " + COMMENT_FONT;
     }
-    ctx.fillStyle = ink;
-    ctx.fillText(lines[0], textX, mid - 10);
-    ctx.fillText(lines[1], textX + 8, mid + 30);
 
+    ctx.save();
+    ctx.translate(x + w * 0.50, mid + 4);
+    ctx.rotate(-7 * Math.PI / 180);
+    drawCameraMark(ctx, -w * 0.34, -38, ink);
+    ctx.fillStyle = ink;
+    ctx.font = "400 " + fontSize + "px " + COMMENT_FONT;
+    ctx.fillText(lines[0], -w * 0.28, -8);
+    ctx.fillText(lines[1], -w * 0.26, 32);
     ctx.strokeStyle = theme.accent;
-    ctx.globalAlpha = 0.45;
+    ctx.globalAlpha = 0.5;
     ctx.lineWidth = 1.8;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(textX + 18, mid + 46);
-    ctx.quadraticCurveTo(textX + maxW * 0.46, mid + 58, textX + Math.min(maxW - 28, 340), mid + 42);
+    ctx.moveTo(-w * 0.22, 48);
+    ctx.quadraticCurveTo(w * 0.02, 60, w * 0.24, 42);
     ctx.stroke();
+    ctx.restore();
     ctx.restore();
   }
 
