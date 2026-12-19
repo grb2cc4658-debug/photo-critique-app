@@ -95,6 +95,7 @@
     let lapSum2 = 0;
     let lapCount = 0;
     let edgeSum = 0;
+    const laps = [];
     const thirdEdges = [0, 0, 0, 0, 0, 0, 0, 0, 0];
     for (let y = 1; y < height - 1; y += 1) {
       for (let x = 1; x < width - 1; x += 1) {
@@ -106,11 +107,17 @@
         lapSum2 += lap * lap;
         lapCount += 1;
         edgeSum += lap;
+        laps.push(lap);
         const tx = Math.min(2, Math.floor(x / (width / 3)));
         const ty = Math.min(2, Math.floor(y / (height / 3)));
         thirdEdges[ty * 3 + tx] += lap;
       }
     }
+    laps.sort(function (a, b) { return a - b; });
+    const detailP90 = laps.length ? laps[Math.min(laps.length - 1, Math.floor(laps.length * 0.9))] : 0;
+    const detailP95 = laps.length ? laps[Math.min(laps.length - 1, Math.floor(laps.length * 0.95))] : 0;
+    const detailP99 = laps.length ? laps[Math.min(laps.length - 1, Math.floor(laps.length * 0.99))] : 0;
+    const edgeMean = lapCount ? edgeSum / lapCount : 0;
 
     const brightness = sumL / count;
     const contrast = Math.sqrt(Math.max(0, sumL2 / count - brightness * brightness));
@@ -139,6 +146,10 @@
       maxEdgeShare: maxEdgeShare,
       balance: balance,
       edgeSum: edgeSum,
+      edgeMean: edgeMean,
+      detailP90: detailP90,
+      detailP95: detailP95,
+      detailP99: detailP99,
     };
   }
 
@@ -168,45 +179,99 @@
     return (meta.genreName || "写真") + "として、" + tone + "で、" + light + "。" + focus + "。" + color + "。";
   }
 
-  function scoreStats(stats) {
-    const lightScore = clamp(
-      20
-        - (stats.brightness < 55 || stats.brightness > 200 ? 6 : stats.brightness < 75 || stats.brightness > 175 ? 3 : 0)
-        - (stats.highlightRatio > 0.12 ? 6 : stats.highlightRatio > 0.05 ? 3 : 0)
-        - (stats.shadowRatio > 0.18 ? 5 : stats.shadowRatio > 0.08 ? 2 : 0)
-        - (stats.contrast < 28 ? 3 : 0),
-      4,
-      20
-    );
-    const techniqueScore = clamp(
-      scoreFrom(stats.sharpness, [[20, 18], [14, 15], [10, 12], [7, 9], [0, 6]]),
-      4,
-      20
-    );
-    const colorScore = clamp(
-      16
-        - (stats.saturation < 0.12 ? 4 : 0)
-        - (stats.saturation > 0.55 ? 4 : 0)
-        - (Math.abs(stats.warmth) > 45 ? 3 : Math.abs(stats.warmth) > 28 ? 1 : 0)
-        - (stats.contrast < 25 ? 2 : 0)
-        + (stats.contrast > 40 && stats.contrast < 75 ? 2 : 0),
-      4,
-      20
-    );
-    const compositionScore = clamp(
-      14
-        + (stats.centerShare < 0.22 ? 3 : stats.centerShare > 0.38 ? -2 : 1)
-        + (stats.balance > 0.86 ? 2 : 0)
-        + (stats.maxEdgeShare < 0.28 ? 1 : 0)
-        - (stats.edgeSum < 8000 ? 2 : 0),
-      4,
-      20
-    );
-    const expressionScore = clamp(
-      Math.round((compositionScore + lightScore + colorScore) / 3) + (stats.contrast > 35 ? 1 : -1),
-      4,
-      20
-    );
+  function captionHas(caption, words) {
+    const text = String(caption || "");
+    return words.some(function (word) { return text.indexOf(word) >= 0; });
+  }
+
+  function scorePhoto(stats, caption, meta) {
+    const graphic = captionHas(caption, ["イラスト", "グラフィック", "図形", "単純化", "写真というより", "記号的"]);
+    const blurred = captionHas(caption, ["ピンボケ", "手ブレ", "焦点が合っていない", "ピントが外れ", "ピントが甘い", "主題がぼけ", "顔がぼけ", "全体がぼけ", "全体にぼけ"]);
+    const weakSubject = captionHas(caption, ["主題がはっきりしない", "何が主題", "主題が弱い", "散漫"]);
+    const clipped = captionHas(caption, ["白飛び", "飛んでいる", "黒つぶれ"]);
+    const landscape = meta && meta.genre === "landscape";
+    const portrait = meta && meta.genre === "portrait";
+
+    let lightScore = 12;
+    if (stats.brightness >= 95 && stats.brightness <= 155) lightScore += 2;
+    else if (stats.brightness < 55 || stats.brightness > 190) lightScore -= 3;
+    else if (stats.brightness < 70 || stats.brightness > 180) lightScore -= landscape ? 1 : 2;
+    else if (stats.brightness < 85 || stats.brightness > 170) lightScore -= 1;
+    if (stats.contrast >= 38 && stats.contrast <= 68) lightScore += 1;
+    else if (stats.contrast < 28) lightScore -= 2;
+    else if (stats.contrast > 82) lightScore -= 2;
+    if (stats.highlightRatio > 0.04) lightScore -= 3;
+    else if (stats.highlightRatio > 0.012) lightScore -= 2;
+    if (stats.shadowRatio > 0.10) lightScore -= 3;
+    else if (stats.shadowRatio > 0.035) lightScore -= 2;
+    if (clipped) lightScore -= 2;
+    if (graphic) lightScore -= 2;
+    if (
+      stats.brightness >= 105 && stats.brightness <= 145 &&
+      stats.contrast >= 42 && stats.contrast <= 62 &&
+      stats.highlightRatio < 0.008 && stats.shadowRatio < 0.02 &&
+      !graphic && !clipped
+    ) lightScore += 2;
+    lightScore = clamp(lightScore, 4, lightScore >= 18 ? 19 : 18);
+
+    let techniqueScore = 8;
+    if (stats.detailP95 >= 12) techniqueScore += 2;
+    if (stats.detailP95 >= 20) techniqueScore += 2;
+    if (stats.detailP95 >= 32) techniqueScore += 2;
+    if (stats.detailP95 >= 48) techniqueScore += 2;
+    if (stats.detailP99 >= 36) techniqueScore += 1;
+    if (stats.detailP95 < 6) techniqueScore -= 3;
+    else if (stats.detailP95 < 10) techniqueScore -= 2;
+    if (stats.detailP90 < 4) techniqueScore -= 2;
+    if (blurred) techniqueScore -= 3;
+    if (graphic) techniqueScore -= 2;
+    if (stats.detailP95 >= 55 && stats.detailP99 >= 90 && !blurred && !graphic) techniqueScore += 1;
+    techniqueScore = clamp(techniqueScore, 3, techniqueScore >= 18 ? 19 : 18);
+
+    let compositionScore = 11;
+    if (stats.centerShare >= 0.12 && stats.centerShare <= 0.28) compositionScore += 2;
+    else if (stats.centerShare > 0.36) compositionScore -= 2;
+    else if (stats.centerShare < 0.08) compositionScore -= 1;
+    if (stats.balance > 0.92) compositionScore += 1;
+    if (stats.maxEdgeShare < 0.26) compositionScore += 1;
+    if (stats.edgeMean < 2.2) compositionScore -= 2;
+    if (weakSubject) compositionScore -= 3;
+    if (graphic) compositionScore -= 1;
+    if (landscape && stats.centerShare >= 0.14 && stats.centerShare <= 0.24 && stats.edgeMean > 8) {
+      compositionScore += 1;
+    }
+    if (portrait && captionHas(caption, ["顔", "瞳", "目", "肖像"])) compositionScore += 1;
+    compositionScore = clamp(compositionScore, 4, compositionScore >= 18 ? 19 : 17);
+
+    let colorScore = 12;
+    if (stats.saturation >= 0.18 && stats.saturation <= 0.42) colorScore += 1;
+    else if (stats.saturation < 0.12) colorScore -= 2;
+    else if (stats.saturation < 0.18) colorScore -= 1;
+    if (stats.saturation > 0.70) colorScore -= landscape ? 2 : 3;
+    else if (stats.saturation > 0.58) colorScore -= landscape ? 1 : 3;
+    else if (stats.saturation > 0.48) colorScore -= 2;
+    if (Math.abs(stats.warmth) > 55) colorScore -= landscape || portrait ? 1 : 2;
+    else if (Math.abs(stats.warmth) > 38) colorScore -= 1;
+    if (stats.contrast >= 40 && stats.contrast <= 70) colorScore += 1;
+    else if (stats.contrast < 28) colorScore -= 2;
+    if (graphic) colorScore -= 1;
+    colorScore = clamp(colorScore, 4, colorScore >= 18 ? 19 : 17);
+
+    let expressionScore = 10;
+    if (captionHas(caption, ["主題", "顔", "人物", "肖像", "視線"])) expressionScore += 2;
+    if (captionHas(caption, ["雰囲気", "印象"])) expressionScore += 1;
+    if (compositionScore >= 14 && lightScore >= 14) expressionScore += 1;
+    if (weakSubject) expressionScore -= 3;
+    if (techniqueScore < 10) expressionScore -= 2;
+    if (graphic) expressionScore -= 4;
+    if (portrait && captionHas(caption, ["目", "瞳", "表情"])) expressionScore += 1;
+    expressionScore = Math.min(expressionScore, compositionScore + 1, lightScore + 1, 17);
+    expressionScore = clamp(expressionScore, 3, 17);
+
+    if (lightScore >= 19 && techniqueScore >= 18 && compositionScore >= 17 && colorScore >= 17 && expressionScore >= 16) {
+      lightScore = Math.min(20, lightScore + 1);
+    }
+
     return {
       composition: compositionScore,
       light: lightScore,
@@ -320,7 +385,7 @@
     const captionPromise = captionPhoto(dataUrl).catch(function () { return ""; });
     const stats = await statsPromise;
     const caption = await captionPromise;
-    const scores = scoreStats(stats);
+    const scores = scorePhoto(stats, caption, meta || {});
     const total = scores.composition + scores.light + scores.technique + scores.color + scores.expression;
     const persona = global.PhotoCritique.getPersona(total);
     const critique = buildCritique(stats, scores, persona, meta || {}, caption);
@@ -330,6 +395,7 @@
   global.PhotoAnalyzer = {
     analyzePhoto: analyzePhoto,
     captionPhoto: captionPhoto,
+    scorePhoto: scorePhoto,
     critiquePhoto: critiquePhoto,
   };
 })(window);
