@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "16";
+  const APP_VERSION = "18";
 
   const state = {
     photoDataUrl: "",
@@ -447,18 +447,84 @@
     ctx.restore();
   }
 
-  function drawCoverPhoto(ctx, photo, x, y, boxW, boxH, fill) {
+  function drawContainedPhoto(ctx, photo, x, y, boxW, boxH, fill) {
     ctx.fillStyle = fill;
     ctx.fillRect(x, y, boxW, boxH);
-    const scale = Math.max(boxW / photo.width, boxH / photo.height);
+    const scale = Math.min(boxW / photo.width, boxH / photo.height);
     const drawW = photo.width * scale;
     const drawH = photo.height * scale;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, boxW, boxH);
-    ctx.clip();
     ctx.drawImage(photo, x + (boxW - drawW) / 2, y + (boxH - drawH) / 2, drawW, drawH);
+    return { drawW: drawW, drawH: drawH, dx: x + (boxW - drawW) / 2, dy: y + (boxH - drawH) / 2 };
+  }
+
+  function cardCommentLines(result) {
+    const text = String((result && result.seen) || "");
+    const moodLead = text.indexOf("静") >= 0 || text.indexOf("静寂") >= 0
+      ? "静けさの中にある、"
+      : text.indexOf("幻想") >= 0
+        ? "幻想的な空気の中にある、"
+        : text.indexOf("寂") >= 0
+          ? "静かな余韻の中にある、"
+          : text.indexOf("夕") >= 0 || text.indexOf("朝") >= 0 || text.indexOf("夜") >= 0
+            ? "移ろう光の中にある、"
+            : "画面に残る空気の中にある、";
+    const preferred = ["港", "クレーン", "建物", "通路", "山", "月", "花", "人物", "顔", "船", "鳥", "車", "海", "雲", "空", "光"];
+    const found = preferred.filter(function (noun) { return text.indexOf(noun) >= 0; });
+    let second;
+    if (text.indexOf("空") >= 0 && found.length && found[0] !== "空") {
+      second = "大きな空と" + found[0] + "の美しさが心に残る一枚です。";
+    } else if (found.length >= 2) {
+      second = found[0] + "と" + found[1] + "の美しさが心に残る一枚です。";
+    } else if (found.length === 1) {
+      second = found[0] + "の印象が心に残る一枚です。";
+    } else {
+      second = "この写真の空気が心に残る一枚です。";
+    }
+    return [moodLead, second];
+  }
+
+  function drawLeaf(ctx, x, y, flip, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.translate(x, y);
+    if (flip) ctx.scale(-1, 1);
+    ctx.beginPath();
+    ctx.moveTo(0, 28);
+    ctx.quadraticCurveTo(-16, 8, -6, -18);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(-10, 10, 7, 3, -0.6, 0, Math.PI * 2);
+    ctx.ellipse(-8, -2, 7, 3, -0.8, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
+  }
+
+  function drawPhotoComment(ctx, result, theme, x, y, w, h) {
+    if (h < 70) return;
+    ctx.fillStyle = theme.bg;
+    ctx.fillRect(x, y, w, h);
+    const lines = cardCommentLines(result);
+    const ink = theme.text;
+    drawLeaf(ctx, x + 36, y + h / 2, false, theme.accent);
+    drawLeaf(ctx, x + w - 36, y + h / 2, true, theme.accent);
+    ctx.strokeStyle = theme.accent;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 78, y + h / 2 - 28, 22, 16);
+    ctx.beginPath();
+    ctx.arc(x + 89, y + h / 2 - 20, 4, 0, Math.PI * 2);
+    ctx.stroke();
+    const textX = x + 116;
+    const maxW = w - 116 - 56;
+    let fontSize = 26;
+    ctx.font = fontSize + "px 'Hiragino Mincho ProN', serif";
+    while (fontSize > 18 && (ctx.measureText(lines[0]).width > maxW || ctx.measureText(lines[1]).width > maxW)) {
+      fontSize -= 1;
+      ctx.font = fontSize + "px 'Hiragino Mincho ProN', serif";
+    }
+    ctx.fillStyle = ink;
+    ctx.fillText(lines[0], textX, y + h / 2 - 8);
+    ctx.fillText(lines[1], textX, y + h / 2 + 28);
   }
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -571,7 +637,11 @@
       if (section.title) critiqueHeight += 26;
       critiqueHeight += wrapLines(measure, section.body, panelW - 36).length * 24 + 10;
     });
-    const height = Math.max(1060, 28 + 78 + 166 + 92 * 2 + 12 + 16 + 54 + critiqueHeight + 28);
+    const photoBoxW = photoW - pad;
+    const photoNaturalH = photo ? Math.round(photoBoxW * (photo.height / photo.width)) : 0;
+    const commentH = 150;
+    const panelHeight = 28 + 78 + 166 + 92 * 2 + 12 + 16 + 54 + critiqueHeight + 28;
+    const height = Math.max(1060, panelHeight, photoNaturalH + commentH + pad * 2);
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -580,16 +650,9 @@
     ctx.fillRect(0, 0, width, height);
 
     if (photo) {
-      if (photo.height > photo.width) {
-        ctx.fillStyle = theme.photoBg;
-        ctx.fillRect(pad, pad, photoW - pad, height - pad * 2);
-        const scale = Math.min((photoW - pad) / photo.width, (height - pad * 2) / photo.height);
-        const drawW = photo.width * scale;
-        const drawH = photo.height * scale;
-        ctx.drawImage(photo, pad + (photoW - pad - drawW) / 2, pad + (height - pad * 2 - drawH) / 2, drawW, drawH);
-      } else {
-        drawCoverPhoto(ctx, photo, pad, pad, photoW - pad, height - pad * 2, theme.photoBg);
-      }
+      const photoBoxH = Math.min(photoNaturalH, height - pad * 2 - commentH);
+      drawContainedPhoto(ctx, photo, pad, pad, photoBoxW, photoBoxH, theme.photoBg);
+      drawPhotoComment(ctx, result, theme, pad, pad + photoBoxH, photoBoxW, height - pad * 2 - photoBoxH);
     }
 
     let y = pad;
