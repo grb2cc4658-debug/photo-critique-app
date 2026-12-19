@@ -1,4 +1,4 @@
 {
-  "version": "24",
-  "scoring": "tilted-photo-comment"
+  "version": "25",
+  "scoring": "reference-score-size"
 }

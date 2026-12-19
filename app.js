@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "24";
+  const APP_VERSION = "25";
   const CARD_FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif';
   const COMMENT_FONT = '"Yomogi", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif';
 
@@ -371,8 +371,9 @@
         document.fonts.load(cardFont(400, 18)),
         document.fonts.load(cardFont(500, 22)),
         document.fonts.load(cardFont(700, 30)),
-        document.fonts.load(cardFont(700, 92)),
-        document.fonts.load(cardFont(700, 104)),
+        document.fonts.load(cardFont(700, 46)),
+        document.fonts.load(cardFont(700, 154)),
+        document.fonts.load(cardFont(500, 34)),
         document.fonts.load('400 32px "Yomogi"'),
       ]);
     } catch (error) {}
@@ -400,7 +401,14 @@
         commentWash2: "#ffd0e4",
         critiqueBar: "#c4537c",
         critiqueInk: "#ffffff",
-        laurel: "#ffffff",
+        laurel: "#e39ab4",
+        catFill: {
+          composition: "#fff4f8",
+          light: "#fff8f1",
+          color: "#ffeef5",
+          emotion: "#fff0f7",
+        },
+        badgeBg: "#ffe0ec",
       };
     }
     if (sample.gray) {
@@ -424,6 +432,13 @@
         critiqueBar: "#16365c",
         critiqueInk: "#ffffff",
         laurel: "#d7e6f5",
+        catFill: {
+          composition: "#f3f8fd",
+          light: "#f4f8fc",
+          color: "#f2f7fc",
+          emotion: "#f5f8fc",
+        },
+        badgeBg: "#e4eef8",
       };
     }
     return {
@@ -445,7 +460,14 @@
       commentWash2: "#f6dce8",
       critiqueBar: "#1f4f86",
       critiqueInk: "#ffffff",
-      laurel: "#ffffff",
+      laurel: "#8eb4d4",
+      catFill: {
+        composition: "#f3f9ff",
+        light: "#fff9ee",
+        color: "#fff4f8",
+        emotion: "#f7f4ff",
+      },
+      badgeBg: "#e7f2fb",
     };
   }
 
@@ -791,7 +813,11 @@
     const photoBoxW = photoW - pad;
     const photoNaturalH = photo ? Math.round(photoBoxW * (photo.height / photo.width)) : 0;
     const commentH = 176;
-    const panelHeight = pad + 70 + 164 + 96 * 2 + 14 + 18 + 50 + critiqueHeight + pad;
+    const headerH = 68;
+    const bannerH = 176;
+    const cardH = 118;
+    const cardGap = 12;
+    const panelHeight = pad + headerH + 14 + bannerH + 16 + cardH * 2 + cardGap + 18 + 50 + critiqueHeight + pad;
     const height = Math.max(1080, panelHeight, photoNaturalH + commentH + pad * 2);
     const canvas = document.createElement("canvas");
     canvas.width = width;
@@ -813,40 +839,46 @@
     }
 
     let y = pad;
-    fillSoftCard(ctx, panelX, y, panelW, 64, 20, theme.header);
+    fillSoftCard(ctx, panelX, y, panelW, headerH, 22, theme.header);
     ctx.fillStyle = headerInk(theme);
     ctx.font = cardFont(700, 30);
-    ctx.fillText("AI写真採点結果", panelX + 78, y + 42);
-    drawCameraMark(ctx, panelX + 28, y + 22, headerInk(theme));
-    drawSpark(ctx, panelX + panelW - 36, y + 24, 7, headerInk(theme));
+    ctx.fillText("AI写真採点結果", panelX + 78, y + 44);
+    drawCameraMark(ctx, panelX + 28, y + 24, headerInk(theme));
+    drawSpark(ctx, panelX + panelW - 42, y + 22, 8, headerInk(theme));
+    drawSpark(ctx, panelX + panelW - 24, y + 38, 5, headerInk(theme));
 
-    y += 78;
-    const bannerGrad = ctx.createLinearGradient(panelX, y, panelX + panelW, y + 150);
+    y += headerH + 14;
+    const bannerGrad = ctx.createLinearGradient(panelX, y, panelX + panelW, y + bannerH);
     bannerGrad.addColorStop(0, theme.banner);
     bannerGrad.addColorStop(1, theme.banner2);
-    fillSoftCard(ctx, panelX, y, panelW, 150, 22, bannerGrad);
+    fillSoftCard(ctx, panelX, y, panelW, bannerH, 24, bannerGrad);
     ctx.fillStyle = bannerInk(theme);
     ctx.font = cardFont(500, 22);
-    ctx.fillText("総合得点", panelX + 28, y + 38);
-    ctx.font = cardFont(700, 100);
+    ctx.fillText("総合得点", panelX + 28, y + 40);
+    ctx.font = cardFont(700, 154);
     const totalText = String(result.total);
     const totalW = ctx.measureText(totalText).width;
-    ctx.fillText(totalText, panelX + (panelW - totalW) / 2 - 16, y + 114);
-    ctx.font = cardFont(500, 28);
-    ctx.fillText("/100点", panelX + (panelW - totalW) / 2 + totalW - 6, y + 114);
-    drawLaurel(ctx, panelX + 62, y + 78, false, theme.laurel);
-    drawLaurel(ctx, panelX + panelW - 62, y + 78, true, theme.laurel);
+    const denom = "/100点";
+    ctx.font = cardFont(500, 34);
+    const denomW = ctx.measureText(denom).width;
+    const scoreLeft = panelX + (panelW - totalW - denomW - 8) / 2;
+    ctx.fillStyle = bannerInk(theme);
+    ctx.font = cardFont(700, 154);
+    ctx.fillText(totalText, scoreLeft, y + 142);
+    ctx.font = cardFont(500, 34);
+    ctx.fillText(denom, scoreLeft + totalW + 8, y + 138);
+    drawLaurel(ctx, panelX + 58, y + 92, false, theme.laurel);
+    drawLaurel(ctx, panelX + panelW - 58, y + 92, true, theme.laurel);
 
-    y += 164;
-    const gap = 12;
-    const cardW = (panelW - gap) / 2;
-    const cardH = 96;
+    y += bannerH + 16;
+    const cardW = (panelW - cardGap) / 2;
     result.categories.forEach(function (category, index) {
-      const cx = panelX + (index % 2) * (cardW + gap);
-      const cy = y + Math.floor(index / 2) * (cardH + gap);
-      fillSoftCard(ctx, cx, cy, cardW, cardH, 18, theme.panel);
+      const cx = panelX + (index % 2) * (cardW + cardGap);
+      const cy = y + Math.floor(index / 2) * (cardH + cardGap);
+      const fill = (theme.catFill && theme.catFill[category.id]) || theme.panel;
+      fillSoftCard(ctx, cx, cy, cardW, cardH, 20, fill);
       ctx.save();
-      roundRect(ctx, cx, cy, cardW, cardH, 18);
+      roundRect(ctx, cx, cy, cardW, cardH, 20);
       ctx.strokeStyle = theme.line;
       ctx.lineWidth = 1.2;
       ctx.stroke();
@@ -855,15 +887,29 @@
       ctx.fillStyle = theme.text;
       ctx.font = cardFont(500, 20);
       ctx.fillText(category.name, cx + 46, cy + 36);
+      const badge = scoreLabel(category.score);
+      ctx.font = cardFont(500, 14);
+      const badgeW = ctx.measureText(badge).width + 16;
+      roundRect(ctx, cx + cardW - 14 - badgeW, cy + 14, badgeW, 24, 12);
+      ctx.fillStyle = theme.badgeBg || theme.wash;
+      ctx.fill();
       ctx.fillStyle = theme.accent;
-      ctx.font = cardFont(700, 32);
-      const label = category.score + "/25";
-      ctx.fillText(label, cx + cardW - 16 - ctx.measureText(label).width, cy + 72);
-      ctx.font = cardFont(500, 15);
-      ctx.fillText(scoreLabel(category.score), cx + cardW - 16 - ctx.measureText(scoreLabel(category.score)).width, cy + 34);
+      ctx.fillText(badge, cx + cardW - 14 - badgeW + 8, cy + 31);
+      const num = String(category.score);
+      ctx.font = cardFont(700, 46);
+      const numW = ctx.measureText(num).width;
+      ctx.font = cardFont(500, 22);
+      const denW = ctx.measureText("/25").width;
+      const scoreRight = cx + cardW - 16;
+      ctx.fillStyle = theme.accent;
+      ctx.font = cardFont(700, 46);
+      ctx.fillText(num, scoreRight - denW - 4 - numW, cy + 96);
+      ctx.fillStyle = theme.muted;
+      ctx.font = cardFont(500, 22);
+      ctx.fillText("/25", scoreRight - denW, cy + 94);
     });
 
-    y += cardH * 2 + gap + 18;
+    y += cardH * 2 + cardGap + 18;
     fillSoftCard(ctx, panelX, y, panelW, 46, 16, theme.critiqueBar);
     ctx.fillStyle = theme.critiqueInk;
     ctx.font = cardFont(700, 22);
