@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "19";
+  const APP_VERSION = "21";
   const CARD_FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif';
   const COMMENT_FONT = '"Yomogi", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif';
 
@@ -372,79 +372,77 @@
         document.fonts.load(cardFont(500, 22)),
         document.fonts.load(cardFont(700, 30)),
         document.fonts.load(cardFont(700, 92)),
-        document.fonts.load('400 30px "Yomogi"'),
+        document.fonts.load(cardFont(700, 104)),
+        document.fonts.load('400 32px "Yomogi"'),
       ]);
     } catch (error) {}
   }
 
   function cardTheme(band, photo) {
+    const sample = photo ? samplePhotoColors(photo) : { r: 120, g: 160, b: 200, sat: 0.2, gray: false };
     if (band === "love") {
       return {
-        bg: "#fff4f8",
+        bg: "#fff7fb",
+        wash: "#ffeaf3",
         panel: "#ffffff",
-        header: "#f7b7cc",
-        banner: "#ffd6e6",
-        text: "#5a3144",
-        muted: "#9a6178",
-        accent: "#e25b8a",
-        score: "#c43d72",
-        line: "#f6c9d8",
-        chip: "#fff0f6",
-        photoBg: "#ffe8f1",
-        comment: "#c4537c",
+        header: "#f4b7cb",
         headerInk: "#5a3144",
+        banner: "#ffd0e2",
+        banner2: "#ffe7f0",
+        text: "#4a3040",
+        muted: "#8a6172",
+        accent: "#d4537c",
+        score: "#b83d6c",
+        line: "#f3c6d6",
+        photoBg: "#ffe8f1",
+        comment: "#b83d6c",
+        commentWash: "#ffe4ef",
+        critiqueBar: "#c4537c",
+        critiqueInk: "#ffffff",
+        laurel: "#ffffff",
       };
     }
-    if (band === "osaka") {
-      return {
-        bg: "#fff6ee",
-        panel: "#ffffff",
-        header: "#ffb48c",
-        banner: "#ffd8bc",
-        text: "#4a3428",
-        muted: "#8a6a58",
-        accent: "#e07a45",
-        score: "#c45a28",
-        line: "#f0d3c0",
-        chip: "#fff4ec",
-        photoBg: "#f8ebe1",
-        comment: "#c45a28",
-        headerInk: "#4a3428",
-      };
-    }
-    const sample = photo ? samplePhotoColors(photo) : { r: 120, g: 160, b: 200, sat: 0.2, gray: false };
     if (sample.gray) {
       return {
-        bg: "#f3f8fd",
+        bg: "#f4f7fb",
+        wash: "#e7eef6",
         panel: "#ffffff",
-        header: "#9ec4e6",
-        banner: "#d7e9f8",
-        text: "#1d3d5c",
+        header: "#16365c",
+        headerInk: "#ffffff",
+        banner: "#1f4f86",
+        banner2: "#2d6aa8",
+        text: "#1b334c",
         muted: "#5d7388",
-        accent: "#2f6ea8",
-        score: "#1f4f86",
+        accent: "#1f4f86",
+        score: "#ffffff",
         line: "#d5e2ee",
-        chip: "#f4f8fb",
-        photoBg: "#e7eef5",
-        comment: "#2f6ea8",
-        headerInk: "#1d3d5c",
+        photoBg: "#e4ebf2",
+        comment: "#1f4f86",
+        commentWash: "#e8f1f8",
+        critiqueBar: "#16365c",
+        critiqueInk: "#ffffff",
+        laurel: "#d7e6f5",
       };
     }
-    const accent = "rgb(" + Math.max(50, sample.r - 20) + "," + Math.max(70, sample.g - 10) + "," + Math.min(190, sample.b + 30) + ")";
     return {
-      bg: "#f6fbff",
+      bg: "#f7fbfe",
+      wash: "#eaf3fb",
       panel: "#ffffff",
-      header: "#a9cceb",
-      banner: "rgb(" + Math.min(255, sample.r + 70) + "," + Math.min(255, sample.g + 60) + "," + Math.min(255, sample.b + 70) + ")",
+      header: "#c5def4",
+      headerInk: "#1d3d5c",
+      banner: "#b9daf4",
+      banner2: "#f3d5e4",
       text: "#24384c",
       muted: "#6b7c8c",
-      accent: accent,
+      accent: "#2b6ea3",
       score: "#1d4e7a",
-      line: "#dce7f1",
-      chip: "#f7fbfe",
+      line: "#d7e6f2",
       photoBg: "#eef4f8",
       comment: "#2b5f8a",
-      headerInk: "#1d3d5c",
+      commentWash: "#e7f1fa",
+      critiqueBar: "#1f4f86",
+      critiqueInk: "#ffffff",
+      laurel: "#ffffff",
     };
   }
 
@@ -513,16 +511,30 @@
   function drawLeaf(ctx, x, y, flip, color) {
     ctx.save();
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2.2;
     ctx.translate(x, y);
     if (flip) ctx.scale(-1, 1);
     ctx.beginPath();
-    ctx.moveTo(0, 28);
-    ctx.quadraticCurveTo(-16, 8, -6, -18);
+    ctx.moveTo(0, 34);
+    ctx.quadraticCurveTo(-18, 10, -4, -28);
+    ctx.stroke();
+    [[-12, 16, -0.7], [-14, 2, -0.9], [-10, -12, -1.05], [8, 10, 0.6], [10, -4, 0.85]].forEach(function (leaf) {
+      ctx.beginPath();
+      ctx.ellipse(leaf[0], leaf[1], 9, 3.4, leaf[2], 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  function drawCameraMark(ctx, x, y, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.4;
+    roundRect(ctx, x, y, 28, 20, 5);
     ctx.stroke();
     ctx.beginPath();
-    ctx.ellipse(-10, 10, 7, 3, -0.6, 0, Math.PI * 2);
-    ctx.ellipse(-8, -2, 7, 3, -0.8, 0, Math.PI * 2);
+    ctx.arc(x + 14, y + 11, 5.5, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -531,27 +543,31 @@
     if (h < 70) return;
     ctx.fillStyle = theme.bg;
     ctx.fillRect(x, y, w, h);
+    const bandH = Math.min(156, h - 18);
+    const bandY = y + 14;
+    const wash = ctx.createLinearGradient(x, bandY, x + w, bandY + bandH);
+    wash.addColorStop(0, theme.commentWash);
+    wash.addColorStop(1, theme.wash);
+    roundRect(ctx, x + 8, bandY, w - 16, bandH, 28);
+    ctx.fillStyle = wash;
+    ctx.fill();
     const lines = cardCommentLines(result);
     const ink = theme.comment || theme.accent;
-    drawLeaf(ctx, x + 36, y + h / 2, false, theme.accent);
-    drawLeaf(ctx, x + w - 36, y + h / 2, true, theme.accent);
-    ctx.strokeStyle = theme.accent;
-    ctx.lineWidth = 2.4;
-    ctx.strokeRect(x + 78, y + h / 2 - 30, 24, 18);
-    ctx.beginPath();
-    ctx.arc(x + 90, y + h / 2 - 21, 4.5, 0, Math.PI * 2);
-    ctx.stroke();
-    const textX = x + 118;
-    const maxW = w - 118 - 56;
-    let fontSize = 30;
+    const mid = bandY + bandH / 2;
+    drawLeaf(ctx, x + 42, mid + 4, false, theme.accent);
+    drawLeaf(ctx, x + w - 42, mid + 4, true, theme.accent);
+    drawCameraMark(ctx, x + 78, mid - 28, theme.accent);
+    const textX = x + 120;
+    const maxW = w - 120 - 64;
+    let fontSize = 32;
     ctx.font = "400 " + fontSize + "px " + COMMENT_FONT;
-    while (fontSize > 20 && (ctx.measureText(lines[0]).width > maxW || ctx.measureText(lines[1]).width > maxW)) {
+    while (fontSize > 22 && (ctx.measureText(lines[0]).width > maxW || ctx.measureText(lines[1]).width > maxW)) {
       fontSize -= 1;
       ctx.font = "400 " + fontSize + "px " + COMMENT_FONT;
     }
     ctx.fillStyle = ink;
-    ctx.fillText(lines[0], textX, y + h / 2 - 8);
-    ctx.fillText(lines[1], textX, y + h / 2 + 30);
+    ctx.fillText(lines[0], textX, mid - 8);
+    ctx.fillText(lines[1], textX, mid + 30);
   }
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -568,20 +584,51 @@
   function drawLaurel(ctx, x, y, flip, color) {
     ctx.save();
     ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2.6;
     ctx.translate(x, y);
     if (flip) ctx.scale(-1, 1);
     ctx.beginPath();
-    ctx.moveTo(0, 46);
-    ctx.quadraticCurveTo(-18, 10, -8, -28);
+    ctx.moveTo(2, 52);
+    ctx.quadraticCurveTo(-22, 12, -6, -40);
     ctx.stroke();
-    for (let i = 0; i < 5; i += 1) {
-      const ly = 34 - i * 14;
+    for (let i = 0; i < 6; i += 1) {
+      const ly = 38 - i * 14;
       ctx.beginPath();
-      ctx.ellipse(-10, ly, 8, 4, -0.7, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.ellipse(-14, ly, 10, 4.2, -0.75, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(2, ly - 6, 9, 3.8, 0.7, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
+  }
+
+  function fillSoftCard(ctx, x, y, w, h, r, fill) {
+    ctx.save();
+    ctx.shadowColor = "rgba(36, 64, 96, 0.10)";
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 5;
+    roundRect(ctx, x, y, w, h, r);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function categoryChip(id) {
+    if (id === "composition") return { bg: "#d7ebfb", ink: "#2b6ea3" };
+    if (id === "light") return { bg: "#fff1c9", ink: "#a67c12" };
+    if (id === "color") return { bg: "#f8d7e6", ink: "#c4537c" };
+    return { bg: "#e6ddf8", ink: "#6b5aa8" };
+  }
+
+  function critiqueBodyLines(comment) {
+    const text = String(comment || "");
+    const matched = text.match(/良い点[:：]\s*([\s\S]*?)\s*悪い点[:：]\s*([\s\S]*?)\s*改善方法[:：]\s*([\s\S]*)/);
+    if (matched) {
+      return ["良い点：" + matched[1].trim(), "悪い点：" + matched[2].trim(), "改善方法：" + matched[3].trim()];
+    }
+    return [text];
   }
 
   function drawCategoryIcon(ctx, id, x, y, color) {
@@ -632,7 +679,11 @@
 
   function critiqueSections(result) {
     return result.categories.map(function (category) {
-      return { title: category.name + " " + category.score + "/25", body: category.comment };
+      return {
+        id: category.id,
+        title: category.name,
+        lines: critiqueBodyLines(category.comment),
+      };
     });
   }
 
@@ -652,27 +703,34 @@
     const theme = cardTheme(result.persona.band, photo);
     const sections = critiqueSections(result);
     const width = 1600;
-    const pad = 28;
-    const photoW = 930;
-    const panelX = photoW + 18;
+    const pad = 22;
+    const photoW = 948;
+    const panelX = photoW + 16;
     const panelW = width - panelX - pad;
     const measure = document.createElement("canvas").getContext("2d");
-    measure.font = cardFont(400, 18);
-    let critiqueHeight = 36;
+    measure.font = cardFont(400, 17);
+    const critiqueTextW = panelW - 118;
+    let critiqueHeight = 28;
     sections.forEach(function (section) {
-      if (section.title) critiqueHeight += 26;
-      critiqueHeight += wrapLines(measure, section.body, panelW - 36).length * 24 + 10;
+      let block = 18;
+      section.lines.forEach(function (line) {
+        block += wrapLines(measure, line, critiqueTextW).length * 23;
+      });
+      critiqueHeight += Math.max(56, block) + 12;
     });
     const photoBoxW = photoW - pad;
     const photoNaturalH = photo ? Math.round(photoBoxW * (photo.height / photo.width)) : 0;
-    const commentH = 150;
-    const panelHeight = 28 + 78 + 166 + 92 * 2 + 12 + 16 + 54 + critiqueHeight + 28;
-    const height = Math.max(1060, panelHeight, photoNaturalH + commentH + pad * 2);
+    const commentH = 176;
+    const panelHeight = pad + 70 + 164 + 96 * 2 + 14 + 18 + 50 + critiqueHeight + pad;
+    const height = Math.max(1080, panelHeight, photoNaturalH + commentH + pad * 2);
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext("2d");
-    ctx.fillStyle = theme.bg;
+    const bgWash = ctx.createLinearGradient(0, 0, width, height);
+    bgWash.addColorStop(0, theme.bg);
+    bgWash.addColorStop(1, theme.wash);
+    ctx.fillStyle = bgWash;
     ctx.fillRect(0, 0, width, height);
 
     if (photo) {
@@ -682,94 +740,84 @@
     }
 
     let y = pad;
-    roundRect(ctx, panelX, y, panelW, 64, 16);
-    ctx.fillStyle = theme.header;
-    ctx.fill();
+    fillSoftCard(ctx, panelX, y, panelW, 64, 20, theme.header);
     ctx.fillStyle = headerInk(theme);
     ctx.font = cardFont(700, 30);
     ctx.fillText("AI写真採点結果", panelX + 78, y + 42);
-    ctx.strokeStyle = headerInk(theme);
-    ctx.lineWidth = 3;
-    ctx.strokeRect(panelX + 28, y + 20, 28, 22);
-    ctx.beginPath();
-    ctx.arc(panelX + 42, y + 31, 6, 0, Math.PI * 2);
-    ctx.stroke();
+    drawCameraMark(ctx, panelX + 28, y + 22, headerInk(theme));
+    drawSpark(ctx, panelX + panelW - 36, y + 24, 7, headerInk(theme));
 
     y += 78;
-    roundRect(ctx, panelX, y, panelW, 150, 18);
-    ctx.fillStyle = theme.banner;
-    ctx.fill();
+    const bannerGrad = ctx.createLinearGradient(panelX, y, panelX + panelW, y + 150);
+    bannerGrad.addColorStop(0, theme.banner);
+    bannerGrad.addColorStop(1, theme.banner2);
+    fillSoftCard(ctx, panelX, y, panelW, 150, 22, bannerGrad);
     ctx.fillStyle = bannerInk(theme);
     ctx.font = cardFont(500, 22);
     ctx.fillText("総合得点", panelX + 28, y + 38);
-    ctx.font = cardFont(700, 92);
+    ctx.font = cardFont(700, 100);
     const totalText = String(result.total);
     const totalW = ctx.measureText(totalText).width;
-    ctx.fillText(totalText, panelX + (panelW - totalW) / 2 - 18, y + 112);
+    ctx.fillText(totalText, panelX + (panelW - totalW) / 2 - 16, y + 114);
     ctx.font = cardFont(500, 28);
-    ctx.fillText("/100点", panelX + (panelW - totalW) / 2 + totalW - 8, y + 112);
-    drawLaurel(ctx, panelX + 58, y + 78, false, ctx.fillStyle);
-    drawLaurel(ctx, panelX + panelW - 58, y + 78, true, ctx.fillStyle);
+    ctx.fillText("/100点", panelX + (panelW - totalW) / 2 + totalW - 6, y + 114);
+    drawLaurel(ctx, panelX + 62, y + 78, false, theme.laurel);
+    drawLaurel(ctx, panelX + panelW - 62, y + 78, true, theme.laurel);
 
-    y += 166;
+    y += 164;
     const gap = 12;
     const cardW = (panelW - gap) / 2;
-    const cardH = 92;
+    const cardH = 96;
     result.categories.forEach(function (category, index) {
       const cx = panelX + (index % 2) * (cardW + gap);
       const cy = y + Math.floor(index / 2) * (cardH + gap);
-      roundRect(ctx, cx, cy, cardW, cardH, 14);
-      ctx.fillStyle = theme.panel;
-      ctx.fill();
-      ctx.strokeStyle = theme.line;
-      ctx.stroke();
-      drawCategoryIcon(ctx, category.id, cx + 14, cy + 16, theme.accent);
+      fillSoftCard(ctx, cx, cy, cardW, cardH, 18, theme.panel);
+      drawCategoryIcon(ctx, category.id, cx + 16, cy + 18, theme.accent);
       ctx.fillStyle = theme.text;
       ctx.font = cardFont(500, 20);
-      ctx.fillText(category.name, cx + 44, cy + 34);
+      ctx.fillText(category.name, cx + 46, cy + 36);
       ctx.fillStyle = theme.accent;
-      ctx.font = cardFont(700, 30);
+      ctx.font = cardFont(700, 32);
       const label = category.score + "/25";
-      ctx.fillText(label, cx + cardW - 16 - ctx.measureText(label).width, cy + 68);
-      ctx.font = cardFont(500, 16);
+      ctx.fillText(label, cx + cardW - 16 - ctx.measureText(label).width, cy + 72);
+      ctx.font = cardFont(500, 15);
       ctx.fillText(scoreLabel(category.score), cx + cardW - 16 - ctx.measureText(scoreLabel(category.score)).width, cy + 34);
     });
 
-    y += cardH * 2 + gap + 16;
-    roundRect(ctx, panelX, y, panelW, 42, 12);
-    ctx.fillStyle = theme.header;
-    ctx.fill();
-    ctx.fillStyle = headerInk(theme);
+    y += cardH * 2 + gap + 18;
+    fillSoftCard(ctx, panelX, y, panelW, 46, 16, theme.critiqueBar);
+    ctx.fillStyle = theme.critiqueInk;
     ctx.font = cardFont(700, 22);
-    ctx.fillText("講評", panelX + 22, y + 28);
+    ctx.fillText("講評", panelX + 24, y + 31);
 
-    y += 54;
+    y += 58;
     const remain = height - pad - y;
-    roundRect(ctx, panelX, y, panelW, remain, 16);
-    ctx.fillStyle = theme.panel;
-    ctx.fill();
-    let textY = y + 28;
-    const textX = panelX + 18;
-    const textW = panelW - 36;
+    fillSoftCard(ctx, panelX, y, panelW, remain, 20, theme.panel);
+    let textY = y + 30;
     sections.forEach(function (section) {
-      if (section.title) {
-        ctx.fillStyle = theme.accent;
-        ctx.font = cardFont(700, 20);
-        ctx.fillText(section.title, textX, textY);
-        textY += 26;
-      }
+      const chip = categoryChip(section.id);
+      roundRect(ctx, panelX + 16, textY - 20, 78, 28, 10);
+      ctx.fillStyle = chip.bg;
+      ctx.fill();
+      ctx.fillStyle = chip.ink;
+      ctx.font = cardFont(700, 16);
+      const chipLabel = section.title;
+      ctx.fillText(chipLabel, panelX + 16 + (78 - ctx.measureText(chipLabel).width) / 2, textY);
+      const textX = panelX + 106;
       ctx.fillStyle = theme.text;
-      ctx.font = cardFont(400, 18);
-      wrapLines(ctx, section.body, textW).forEach(function (line) {
-        ctx.fillText(line, textX, textY);
-        textY += 24;
+      ctx.font = cardFont(400, 17);
+      section.lines.forEach(function (line) {
+        wrapLines(ctx, line, critiqueTextW).forEach(function (wrapped) {
+          ctx.fillText(wrapped, textX, textY);
+          textY += 23;
+        });
       });
-      textY += 10;
+      textY += 16;
     });
 
     if (result.persona.band === "love") {
-      drawHeart(ctx, width - 70, 36, 22, theme.accent);
-      drawSpark(ctx, width - 108, 48, 8, theme.accent);
+      drawHeart(ctx, width - 58, 28, 22, theme.accent);
+      drawSpark(ctx, width - 96, 40, 8, theme.accent);
     }
 
     return canvas;

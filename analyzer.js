@@ -333,7 +333,19 @@
     if (value.length <= max) return value;
     const cut = value.slice(0, max);
     const idx = Math.max(cut.lastIndexOf("、"), cut.lastIndexOf("。"));
-    return (idx > 24 ? cut.slice(0, idx) : cut).replace(/[。！？、]$/, "");
+    if (idx >= 16) return cut.slice(0, idx).replace(/[。！？、]$/, "");
+    return String(fallback || value).replace(/[。！？]$/, "");
+  }
+
+  function shortGood(text, fallback) {
+    const cleaned = String(text || "")
+      .replace(/^(構図|光|色|雰囲気|感動レベル)は/, "")
+      .replace(/^(構図|光|色)の/, "")
+      .trim();
+    if (!cleaned || /(ない|弱い|乏し|不足|単調|ほとんど)/.test(cleaned)) {
+      return clipNote(fallback, fallback, 56);
+    }
+    return clipNote(cleaned, fallback, 56);
   }
 
   function pickGoodSentence(caption, labels, keywords, fallback) {
@@ -370,7 +382,7 @@
     const silhouette = captionHas(caption, ["シルエット", "逆光"]);
     return {
       composition: {
-        good: clipNote(compositionSeen, stats.balance > 0.9 ? "主題の位置と画面の均衡に大きな破綻はない" : "主題の置き方と余白の設計が弱い", 90),
+        good: shortGood(compositionSeen, stats.balance > 0.9 ? "主題の位置と画面の均衡に大きな破綻はない" : "主題の置き方と余白の設計が弱い"),
         bad: wideSky
           ? "空や余白の面積が大きく、" + subject + "が小さく見えやすい"
           : scores.composition >= 22
@@ -381,7 +393,7 @@
           : "立ち位置と切り取りを詰め、" + subject + "と周辺の関係をさらに厳密に整える",
       },
       light: {
-        good: clipNote(lightSeen, stats.highlightRatio < 0.08 ? "光の方向と明暗が作品の空気を作っている" : "ハイライトの飛びが主題を弱めている", 90),
+        good: shortGood(lightSeen, stats.highlightRatio < 0.08 ? "光の方向と明暗が作品の空気を作っている" : "ハイライトの飛びが主題を弱めている"),
         bad: flatLight
           ? "光そのもののドラマは弱く、" + subject + "の立体感や陰影も控えめ"
           : silhouette
@@ -394,7 +406,7 @@
           : "見せたい部分に光を集め、影との差で" + subject + "を立てる",
       },
       color: {
-        good: clipNote(colorSeen, mono ? "モノクロや階調の方針が題材と大きく外れてはいない" : "色の暴れは少なく、画面の調子は保たれている", 90),
+        good: shortGood(colorSeen, mono ? "モノクロや階調の方針が題材と大きく外れてはいない" : "色の暴れは少なく、画面の調子は保たれている"),
         bad: mono
           ? "階調がやや均質で、中間調の情報量が少ない"
           : scores.color >= 21
@@ -405,7 +417,7 @@
           : "残す色を決め、" + subject + "と背景の階調差をさらに明確にする",
       },
       emotion: {
-        good: clipNote(moodSeen, scores.emotion >= 18 ? "見る理由が画面に残っている" : "この写真でなければ成立しない強さが弱い", 90),
+        good: shortGood(moodSeen, scores.emotion >= 18 ? "見る理由が画面に残っている" : "この写真でなければ成立しない強さが弱い"),
         bad: scores.emotion >= 18
           ? "見る側の感情を一気に揺さぶる決定的な瞬間や物語性までは届いていない"
           : "きれいに写っているだけで、" + subject + "を見る理由が弱い",
@@ -427,26 +439,14 @@
       ["感動レベル", scores.emotion],
     ].sort(function (a, b) { return a[1] - b[1]; })[0][0];
 
-    function criticLine(note) {
-      return "良い点: " + note.good + " 悪い点: " + note.bad + " 改善方法: " + note.fix;
-    }
-
-    function osakaLine(name, score, note) {
-      return name + "は" + score + "点や。ええとこは、" + note.good + "。でもな、" + note.bad + "。直すなら、" + note.fix + "。";
-    }
-
-    function loveLine(name, score, note) {
-      return name + "は" + score + "点、天才すぎる♡ " + note.good + "。ここがこの写真の好きなところ。";
-    }
-
     if (persona.id === "girlfriend") {
       return {
         seen: seen,
-        overall: "まじチュキ♡ 総合" + total + "点。項目ごとに、好きなところを本気で褒めるね♡",
-        composition: loveLine("構図", scores.composition, notes.composition),
-        light: loveLine("光", scores.light, notes.light),
-        color: loveLine("色", scores.color, notes.color),
-        emotion: loveLine("感動レベル", scores.emotion, notes.emotion),
+        overall: "まじチュキ♡ 総合" + total + "点。好きなところを、項目ごとに本気で褒めるね♡",
+        composition: "この置き方、ずるい。" + scores.composition + "点あげたい。" + notes.composition.good + "。視線の止まり方が好き♡",
+        light: "光の感じがもう反則。" + notes.light.good + "。この空気、ずっと見てられる♡ " + scores.light + "点。",
+        color: notes.color.good + "。色だけで持っていかれた。" + scores.color + "点、天才すぎる♡",
+        emotion: "見終わったあとも残る。" + notes.emotion.good + "。ここが一番好きなところ。" + scores.emotion + "点♡",
       };
     }
 
@@ -454,20 +454,20 @@
       return {
         seen: seen,
         overall: "総合" + total + "点やで。項目ごとに言うで。いちばん弱いのは" + weak + "や。",
-        composition: osakaLine("構図", scores.composition, notes.composition),
-        light: osakaLine("光", scores.light, notes.light),
-        color: osakaLine("色", scores.color, notes.color),
-        emotion: osakaLine("感動レベル", scores.emotion, notes.emotion),
+        composition: "まず構図から見るで。" + scores.composition + "点や。ええとこは、" + notes.composition.good + "。ただな、" + notes.composition.bad + "。直すなら、" + notes.composition.fix + "。",
+        light: "光の当たり方は" + scores.light + "点やねん。" + notes.light.good + "。せやけど、" + notes.light.bad + "。次は、" + notes.light.fix + "。",
+        color: "色のまとまりで言うと、" + scores.color + "点や。" + notes.color.good + "。ほんまは、" + notes.color.bad + "。整えるなら、" + notes.color.fix + "。",
+        emotion: "最後に心に残るか、やな。" + scores.emotion + "点や。" + notes.emotion.good + "。けど、" + notes.emotion.bad + "。足すなら、" + notes.emotion.fix + "。",
       };
     }
 
     return {
       seen: seen,
-      overall: "総合" + total + "点。項目ごとに、良い点と悪い点と改善方法を書く。弱いのは" + weak + "。",
-      composition: criticLine(notes.composition),
-      light: criticLine(notes.light),
-      color: criticLine(notes.color),
-      emotion: criticLine(notes.emotion),
+      overall: "総合" + total + "点。項目ごとに見るポイントを変えて書く。弱いのは" + weak + "。",
+      composition: "画面の骨格を見ると、" + notes.composition.good + "。一方で、" + notes.composition.bad + "。" + notes.composition.fix + "と、視線が定まりやすい。",
+      light: notes.light.good + "。ただし陰影の役割が弱く、" + notes.light.bad + "。改善するなら、" + notes.light.fix + "。",
+      color: "色の方針としては、" + notes.color.good + "。気になるのは、" + notes.color.bad + "。" + notes.color.fix + "。",
+      emotion: "見たあとに残るものは、" + notes.emotion.good + "。まだ、" + notes.emotion.bad + "。" + notes.emotion.fix + "と、作品の理由が立つ。",
     };
   }
 
