@@ -150,36 +150,6 @@
     state.genre = els.genre.value;
   }
 
-  function dataUrlToFile(dataUrl) {
-    const parts = dataUrl.split(",");
-    const mime = (parts[0].match(/data:(.*?);/) || [])[1] || "image/jpeg";
-    const binary = atob(parts[1]);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-    return new File([bytes], "photo.jpg", { type: mime });
-  }
-
-  function responseText(response) {
-    if (!response) return "";
-    if (typeof response === "string") return response;
-    if (response.message && typeof response.message.content === "string") return response.message.content;
-    if (response.message && Array.isArray(response.message.content)) {
-      return response.message.content.map(function (part) {
-        return typeof part === "string" ? part : (part.text || "");
-      }).join("\n");
-    }
-    if (typeof response.text === "string") return response.text;
-    return String(response);
-  }
-
-  async function askAi(prompt, file) {
-    if (!window.puter || !puter.ai || !puter.ai.chat) {
-      throw new Error("AIの準備ができていません。通信環境を確認して再読み込みしてください。");
-    }
-    const response = await puter.ai.chat(prompt, file, { model: "google/gemini-2.5-flash" });
-    return responseText(response);
-  }
-
   function resultText(result, meta) {
     const lines = [
       "写真講評",
@@ -267,10 +237,9 @@
     section.className = "screen";
     section.innerHTML =
       '<div class="panel"><h2>使い方</h2>' +
-      '<p class="lead">写真を選ぶと、AIが5項目を採点し、各項目を講評します。部員が点数を付ける必要はありません。</p>' +
+      '<p class="lead">写真を選ぶと、5項目を採点し、各項目を講評します。AIサイトへの登録は不要です。</p>' +
       '<div class="category-review"><strong>口調の変化</strong><p>90点以上はギャル、75〜89点は関西弁、60〜74点はおばちゃん、60点未満はプロの厳しい講評です。</p></div>' +
-      '<div class="category-review"><strong>写真の扱い</strong><p>講評のため、選んだ写真はAIサービスへ送られます。</p></div>' +
-      '<div class="category-review"><strong>初回の確認</strong><p>AI利用の確認画面が出たら、許可して進めてください。</p></div>' +
+      '<div class="category-review"><strong>写真の扱い</strong><p>講評のため、選んだ写真は画像認識サービスへ送られます。会員登録は不要です。</p></div>' +
       '<div class="category-review"><strong>LINE共有</strong><p>「画像カードを共有する」を押すと、写真と講評が入った1枚画像を送れます。</p></div>' +
       "</div>";
     document.querySelector(".app").appendChild(section);
@@ -305,9 +274,8 @@
     collectSetup();
     state.busy = true;
     showScreen("loading");
-    els.loadingText.textContent = "まず5項目を採点しています。";
+    els.loadingText.textContent = "写真の内容と、明るさ、ピント、色を見ています。";
     try {
-      const file = dataUrlToFile(state.photoDataUrl);
       const meta = {
         title: state.title,
         photographer: state.photographer,
@@ -315,18 +283,14 @@
         genreName: genreName(state.genre),
         photoDataUrl: state.photoDataUrl,
       };
-      const scorePayload = Critique.extractJson(await askAi(Critique.scorePrompt(meta), file));
-      const scores = Critique.normalizeScores(scorePayload);
-      const persona = Critique.getPersona(Critique.totalScore(scores));
-      els.loadingText.textContent = persona.role + "の口調で、各項目を講評しています。";
-      const critiquePayload = Critique.extractJson(await askAi(Critique.critiquePrompt(meta, scores, persona), file));
-      const result = Critique.buildResult(scores, critiquePayload, scorePayload.seen);
+      const result = await window.PhotoAnalyzer.critiquePhoto(state.photoDataUrl, meta);
+      els.loadingText.textContent = result.persona.role + "の口調で、各項目を講評しています。";
       renderResult(result, meta);
       persistResult(result, meta);
       showScreen("result");
     } catch (error) {
       showScreen("setup");
-      toast(error && error.message ? error.message : "AI講評に失敗しました");
+      toast(error && error.message ? error.message : "講評に失敗しました");
     } finally {
       state.busy = false;
     }

@@ -7,13 +7,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="写真講評" />
-  <meta name="description" content="社内写真部向け。AIが写真を見て5項目100点で講評するアプリ。" />
+  <meta name="description" content="社内写真部向け。登録不要で写真を見て5項目100点で講評するアプリ。" />
   <title>写真講評</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=8" />
-  <script src="https://js.puter.com/v2/"></script>
+  <link rel="stylesheet" href="./styles.css?v=10" />
 </head>
 <body>
   <div class="app">
@@ -21,14 +20,14 @@
       <div class="brand">
         <p class="brand-kicker">PHOTO DEPARTMENT</p>
         <h1>写真講評</h1>
-        <p>AIが写真を見て、5項目・100点で講評します。</p>
+        <p>登録不要。写真を解析して、5項目・100点で講評します。</p>
       </div>
     </header>
 
     <section id="screen-home" class="screen active">
       <div class="hero-card">
-        <h2>写真を渡すと、AIが講評する</h2>
-        <p class="lead">構図、光と露出、技術、色彩と仕上げ、表現と意図をAIが採点し、各項目を講評します。90点以上はギャル、75点以上は関西弁、60点以上はおばちゃん、60点未満はプロの厳しい講評です。</p>
+        <h2>写真を渡すと、自動で講評する</h2>
+        <p class="lead">構図、光と露出、技術、色彩と仕上げ、表現と意図を採点し、各項目を講評します。登録は不要です。90点以上はギャル、75点以上は関西弁、60点以上はおばちゃん、60点未満はプロの厳しい講評です。</p>
         <div class="stack">
           <button class="btn btn-primary btn-block" id="btn-new">写真をAIに講評してもらう</button>
           <button class="btn btn-ghost btn-block" id="btn-sample">サンプルで試す</button>
@@ -43,7 +42,7 @@
     <section id="screen-setup" class="screen">
       <div class="panel">
         <h2>写真を選ぶ</h2>
-        <p class="lead">カメラで撮るか、アルバムから選んでください。講評のため、写真はAIに送られます。</p>
+        <p class="lead">カメラで撮るか、アルバムから選んでください。登録は不要です。講評のため、写真は画像認識サービスへ送られます。</p>
         <div class="photo-drop" id="photo-drop">
           <div id="photo-placeholder">タップして写真を追加</div>
           <img id="photo-preview" class="hidden" alt="講評する写真" />
@@ -79,7 +78,7 @@
     <section id="screen-loading" class="screen">
       <div class="panel loading-panel">
         <div class="spinner" aria-hidden="true"></div>
-        <h2>AIが写真を見ています</h2>
+        <h2>写真を解析しています</h2>
         <p class="lead" id="loading-text">まず5項目を採点しています。</p>
       </div>
     </section>
@@ -115,7 +114,8 @@
   </nav>
   <div class="toast" id="toast"></div>
 
-  <script src="./critique.js?v=8"></script>
-  <script src="./app.js?v=8"></script>
+  <script src="./critique.js?v=10"></script>
+  <script src="./analyzer.js?v=10"></script>
+  <script src="./app.js?v=10"></script>
 </body>
 </html>
