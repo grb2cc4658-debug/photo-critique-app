@@ -7,12 +7,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="写真講評" />
-  <meta name="description" content="社内写真部向け。登録不要で写真を見て5項目100点で講評するアプリ。" />
+  <meta name="description" content="社内写真部向け。登録不要で写真を見て構図・光・色・感動レベルで講評するアプリ。" />
   <title>写真講評</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=12" />
+  <link rel="stylesheet" href="./styles.css?v=13" />
 </head>
 <body>
   <div class="app">
@@ -20,14 +20,14 @@
       <div class="brand">
         <p class="brand-kicker">PHOTO DEPARTMENT</p>
         <h1>写真講評</h1>
-        <p>登録不要。写真審査の厳しい基準で、5項目・100点で講評します。</p>
+        <p>登録不要。作品として、構図・光・色・感動レベルで厳しく採点します。</p>
       </div>
     </header>
 
     <section id="screen-home" class="screen active">
       <div class="hero-card">
         <h2>写真を渡すと、自動で講評する</h2>
-        <p class="lead">構図、光と露出、技術、色彩と仕上げ、表現と意図を、写真審査の厳しい基準で採点し、各項目を講評します。登録は不要です。90点以上はギャル、75点以上は関西弁、60点以上はおばちゃん、60点未満はプロの厳しい講評です。</p>
+        <p class="lead">構図、光、色、感動レベルを各25点で採点し、講評します。登録は不要です。80点未満は大阪弁の厳しい講評、80点台は辛口の写真評論、90点以上は本気のベタ褒めです。</p>
         <div class="stack">
           <button class="btn btn-primary btn-block" id="btn-new">写真をAIに講評してもらう</button>
           <button class="btn btn-ghost btn-block" id="btn-sample">サンプルで試す</button>
@@ -79,7 +79,7 @@
       <div class="panel loading-panel">
         <div class="spinner" aria-hidden="true"></div>
         <h2>写真を解析しています</h2>
-        <p class="lead" id="loading-text">まず5項目を採点しています。</p>
+        <p class="lead" id="loading-text">作品として、構図、光、色、感動レベルを見ています。</p>
       </div>
     </section>
 
@@ -87,7 +87,7 @@
       <article class="result-card panel" id="result-card"></article>
       <div class="panel">
         <h2>共有用カード</h2>
-        <p class="lead">写真と講評を1枚の画像にしています。LINEではこの画像を送ってください。</p>
+        <p class="lead">元写真と採点結果と講評を1枚の画像にしています。共有ではこの画像を送ってください。</p>
         <img id="share-card-preview" class="share-card-preview hidden" alt="共有用の講評カード" />
       </div>
       <div class="stack">
@@ -114,8 +114,8 @@
   </nav>
   <div class="toast" id="toast"></div>
 
-  <script src="./critique.js?v=12"></script>
-  <script src="./analyzer.js?v=12"></script>
-  <script src="./app.js?v=12"></script>
+  <script src="./critique.js?v=13"></script>
+  <script src="./analyzer.js?v=13"></script>
+  <script src="./app.js?v=13"></script>
 </body>
 </html>

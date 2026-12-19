@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
-  const STORAGE_KEY = "photo-critique-history-v2";
-  const APP_VERSION = "12";
+  const STORAGE_KEY = "photo-critique-history-v3";
+  const APP_VERSION = "13";
 
   const state = {
     photoDataUrl: "",
@@ -136,7 +136,7 @@
 
   function renderHomeCategories() {
     els.homeCategories.innerHTML = Critique.CATEGORIES.map(function (category) {
-      return '<div class="category-review"><strong>' + category.name + " 20点</strong><p>" + category.hint + "</p></div>";
+      return '<div class="category-review"><strong>' + category.name + " 25点</strong><p>" + category.hint + "</p></div>";
     }).join("");
   }
 
@@ -153,14 +153,13 @@
 
   function resultText(result, meta) {
     const lines = [
-      "写真講評",
+      "AI写真採点結果",
       meta.title ? "作品: " + meta.title : "",
       meta.photographer ? "撮影者: " + meta.photographer : "",
-      "合計: " + result.total + " / 100",
-      result.summary + "（" + result.persona.tone + "）",
+      "総合得点: " + result.total + " / 100点",
       "",
     ].concat(result.categories.map(function (category) {
-      return category.name + " " + category.score + "/20\n" + category.comment;
+      return category.name + "：" + category.score + "/25" + (category.comment ? "\n" + category.comment : "");
     })).concat([""]).concat(result.paragraphs);
     return lines.filter(Boolean).join("\n");
   }
@@ -171,16 +170,18 @@
       const width = (category.score / category.max) * 100;
       return '<div class="bar-row"><span>' + category.name + '</span><div class="bar"><span style="width:' + width + '%"></span></div><span>' + category.score + "</span></div>";
     }).join("");
-    const reviews = result.categories.map(function (category) {
-      return '<div class="category-review"><strong>' + category.name + " " + category.score + "/20</strong><p>" + category.comment + "</p></div>";
-    }).join("");
+    const reviews = result.persona.band === "critic"
+      ? result.categories.map(function (category) {
+        return '<div class="category-review"><strong>' + category.name + " " + category.score + "/25</strong><p>" + category.comment + "</p></div>";
+      }).join("")
+      : "";
     els.resultCard.innerHTML =
       (meta.photoDataUrl ? '<img class="result-photo" src="' + meta.photoDataUrl + '" alt="講評した写真" />' : "") +
-      '<div class="persona-chip">' + result.persona.role + " " + result.persona.name + " ・ " + result.persona.tone + "</div>" +
+      '<div class="persona-chip">' + result.persona.role + " ・ " + result.persona.tone + "</div>" +
       "<h2>" + result.total + "点 / 100</h2>" +
-      '<p class="lead">採点基準: 写真審査の厳しい基準</p>' +
+      '<p class="lead">AI写真採点結果</p>' +
       '<p class="lead">' + (meta.title || "無題") + (meta.photographer ? " ／ 撮影 " + meta.photographer : "") + "</p>" +
-      (result.seen ? '<p class="lead">AIが見た内容: ' + result.seen + "</p>" : "") +
+      (result.seen ? '<p class="lead">写真の内容: ' + result.seen + "</p>" : "") +
       '<div class="bars">' + bars + "</div>" +
       '<div class="critique">' + result.paragraphs.map(function (paragraph) { return "<p>" + paragraph + "</p>"; }).join("") + "</div>" +
       reviews;
@@ -239,10 +240,10 @@
     section.className = "screen";
     section.innerHTML =
       '<div class="panel"><h2>使い方</h2>' +
-      '<p class="lead">写真を選ぶと、5項目を採点し、各項目を講評します。AIサイトへの登録は不要です。</p>' +
-      '<div class="category-review"><strong>口調の変化</strong><p>90点以上はギャル、75〜89点は関西弁、60〜74点はおばちゃん、60点未満はプロの厳しい講評です。</p></div>' +
+      '<p class="lead">写真を選ぶと、構図・光・色・感動レベルを各25点で採点し、講評します。AIサイトへの登録は不要です。</p>' +
+      '<div class="category-review"><strong>口調の変化</strong><p>80点未満は大阪弁の厳しい講評、80点台は辛口の写真評論、90点以上は本気のベタ褒めです。</p></div>' +
       '<div class="category-review"><strong>写真の扱い</strong><p>講評のため、選んだ写真は画像認識サービスへ送られます。会員登録は不要です。</p></div>' +
-      '<div class="category-review"><strong>LINE共有</strong><p>「画像カードを共有する」を押すと、写真と講評が入った1枚画像を送れます。</p></div>' +
+      '<div class="category-review"><strong>共有</strong><p>「画像カードを共有する」を押すと、元写真と採点結果と講評が入った1枚画像を送れます。</p></div>' +
       "</div>";
     document.querySelector(".app").appendChild(section);
     els.screens.help = section;
@@ -276,7 +277,7 @@
     collectSetup();
     state.busy = true;
     showScreen("loading");
-    els.loadingText.textContent = "写真の内容と、明るさ、ピント、色を見ています。";
+    els.loadingText.textContent = "作品として、構図、光、色、感動レベルを見ています。";
     try {
       const meta = {
         title: state.title,
@@ -286,7 +287,7 @@
         photoDataUrl: state.photoDataUrl,
       };
       const result = await window.PhotoAnalyzer.critiquePhoto(state.photoDataUrl, meta);
-      els.loadingText.textContent = result.persona.role + "の口調で、各項目を講評しています。";
+      els.loadingText.textContent = "点数帯に合わせて講評をまとめています。";
       renderResult(result, meta);
       persistResult(result, meta);
       showScreen("result");
@@ -332,94 +333,203 @@
     return lines.length * lineHeight;
   }
 
-  async function buildResultCardCanvas() {
-    const result = state.currentResult.result;
-    const meta = state.currentResult.meta;
-    const width = 1080;
-    const pad = 64;
-    const contentWidth = width - pad * 2;
-    const measure = document.createElement("canvas").getContext("2d");
-    measure.font = "30px 'Hiragino Sans', sans-serif";
-
-    let photoHeight = 0;
-    let photo = null;
-    if (meta.photoDataUrl) {
-      photo = await loadImage(meta.photoDataUrl);
-      photoHeight = Math.round(contentWidth * (photo.height / photo.width));
-      photoHeight = Math.max(420, Math.min(photoHeight, 760));
+  function samplePhotoColors(photo) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 24;
+    canvas.height = 24;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(photo, 0, 0, 24, 24);
+    const data = ctx.getImageData(0, 0, 24, 24).data;
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      r += data[i];
+      g += data[i + 1];
+      b += data[i + 2];
+      n += 1;
     }
+    r = Math.round(r / n);
+    g = Math.round(g / n);
+    b = Math.round(b / n);
+    const dark = (r + g + b) / 3 < 140;
+    return {
+      bg: dark ? "#141311" : "#f3efe6",
+      panel: dark ? "#1d1b18" : "#fffdf8",
+      text: dark ? "#f4efe6" : "#1d1914",
+      muted: dark ? "#b7aea0" : "#6a6358",
+      accent: dark ? "#f0e2c4" : "#3d3428",
+      line: dark ? "rgba(244,239,230,0.16)" : "rgba(29,25,20,0.12)",
+      photoBg: dark ? "#0f0e0c" : "#e8e2d6",
+    };
+  }
 
+  function cardTheme(band, photo) {
+    if (band === "love") {
+      return {
+        bg: "#fff6f9",
+        panel: "#ffffff",
+        text: "#4a3040",
+        muted: "#8a6172",
+        accent: "#e56b96",
+        line: "#f3c6d6",
+        photoBg: "#ffe8f0",
+      };
+    }
+    if (band === "critic" && photo) return samplePhotoColors(photo);
+    return {
+      bg: "#0b0b0b",
+      panel: "#161616",
+      text: "#f4f4f4",
+      muted: "#b3b3b3",
+      accent: "#ececec",
+      line: "#3a3a3a",
+      photoBg: "#111111",
+    };
+  }
+
+  function drawHeart(ctx, x, y, size, color) {
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, y + size * 0.3);
+    ctx.bezierCurveTo(x, y, x - size * 0.5, y, x - size * 0.5, y + size * 0.3);
+    ctx.bezierCurveTo(x - size * 0.5, y + size * 0.6, x, y + size * 0.85, x, y + size);
+    ctx.bezierCurveTo(x, y + size * 0.85, x + size * 0.5, y + size * 0.6, x + size * 0.5, y + size * 0.3);
+    ctx.bezierCurveTo(x + size * 0.5, y, x, y, x, y + size * 0.3);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSpark(ctx, x, y, size, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y - size);
+    ctx.lineTo(x, y + size);
+    ctx.moveTo(x - size, y);
+    ctx.lineTo(x + size, y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawContainedPhoto(ctx, photo, x, y, boxW, boxH, fill) {
+    ctx.fillStyle = fill;
+    ctx.fillRect(x, y, boxW, boxH);
+    const scale = Math.min(boxW / photo.width, boxH / photo.height);
+    const drawW = photo.width * scale;
+    const drawH = photo.height * scale;
+    ctx.drawImage(photo, x + (boxW - drawW) / 2, y + (boxH - drawH) / 2, drawW, drawH);
+  }
+
+  function critiqueBlocks(result) {
     const blocks = [];
+    if (result.persona.band === "critic") {
+      result.categories.forEach(function (category) {
+        blocks.push({ type: "heading", text: category.name + "：" + category.score + "/25" });
+        blocks.push({ type: "body", text: category.comment });
+      });
+      return blocks;
+    }
     result.paragraphs.forEach(function (paragraph) {
       blocks.push({ type: "body", text: paragraph });
     });
-    result.categories.forEach(function (category) {
-      blocks.push({ type: "heading", text: category.name + "  " + category.score + "/20" });
-      blocks.push({ type: "body", text: category.comment });
-    });
+    return blocks;
+  }
 
-    let textHeight = 0;
+  async function buildResultCardCanvas() {
+    const result = state.currentResult.result;
+    const meta = state.currentResult.meta;
+    const photo = meta.photoDataUrl ? await loadImage(meta.photoDataUrl) : null;
+    const portrait = photo ? photo.height > photo.width : false;
+    const theme = cardTheme(result.persona.band, photo);
+    const blocks = critiqueBlocks(result);
+    const measure = document.createElement("canvas").getContext("2d");
+    const width = portrait ? 1920 : 1080;
+    const pad = 48;
+    const photoBoxW = portrait ? 980 : width - pad * 2;
+    const photoBoxH = portrait ? 980 : (photo ? Math.round(photoBoxW * (photo.height / photo.width)) : 0);
+    const textX = portrait ? 1048 : pad;
+    const textW = portrait ? width - textX - pad : width - pad * 2;
+    const bodySize = portrait ? 30 : 32;
+    const lineHeight = portrait ? 44 : 46;
+
+    measure.font = bodySize + "px 'Hiragino Sans', sans-serif";
+    let textHeight = 280;
     blocks.forEach(function (block) {
-      measure.font = block.type === "heading" ? "bold 32px 'Hiragino Sans', sans-serif" : "30px 'Hiragino Sans', sans-serif";
-      textHeight += wrapLines(measure, block.text, contentWidth).length * 44 + (block.type === "heading" ? 18 : 22);
+      measure.font = block.type === "heading" ? "bold " + bodySize + "px 'Hiragino Sans', sans-serif" : bodySize + "px 'Hiragino Sans', sans-serif";
+      textHeight += wrapLines(measure, block.text, textW).length * lineHeight + 16;
     });
 
-    const height = 250 + (photo ? photoHeight + 36 : 0) + 220 + textHeight + 80;
+    const height = portrait
+      ? Math.max(1080, textHeight + pad * 2)
+      : pad + 70 + (photo ? photoBoxH + 36 : 0) + textHeight + pad;
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#12110f";
+    ctx.fillStyle = theme.bg;
     ctx.fillRect(0, 0, width, height);
 
-    ctx.fillStyle = "#c4a46a";
-    ctx.font = "28px 'Hiragino Sans', sans-serif";
-    ctx.fillText("写真講評", pad, 78);
-    ctx.fillStyle = "#f3eee6";
-    ctx.font = "68px 'Hiragino Mincho ProN', serif";
-    ctx.fillText(result.total + " / 100", pad, 160);
-    ctx.fillStyle = "#a89f91";
-    ctx.font = "28px 'Hiragino Sans', sans-serif";
-    ctx.fillText(result.persona.role + "  " + result.persona.name + "  ・  " + result.persona.tone, pad, 210);
-    ctx.fillText((meta.title || "無題") + (meta.photographer ? "  ／  撮影 " + meta.photographer : ""), pad, 250);
-
-    let y = 280;
-    if (photo) {
-      const scale = Math.min(contentWidth / photo.width, photoHeight / photo.height);
-      const drawW = photo.width * scale;
-      const drawH = photo.height * scale;
-      const dx = pad + (contentWidth - drawW) / 2;
-      ctx.fillStyle = "#1b1916";
-      ctx.fillRect(pad, y, contentWidth, photoHeight);
-      ctx.drawImage(photo, dx, y + (photoHeight - drawH) / 2, drawW, drawH);
-      y += photoHeight + 40;
+    if (result.persona.band === "love") {
+      const heartX = portrait ? textX + 18 : 70;
+      drawHeart(ctx, heartX, 36, 28, theme.accent);
+      drawHeart(ctx, width - 78, 42, 22, theme.accent);
+      drawSpark(ctx, heartX + 48, 58, 10, theme.accent);
+      drawSpark(ctx, width - 120, 70, 8, theme.accent);
     }
 
+    if (photo && portrait) {
+      drawContainedPhoto(ctx, photo, pad, pad, photoBoxW, height - pad * 2, theme.photoBg);
+    }
+
+    let y = pad + 36;
+    ctx.fillStyle = theme.accent;
+    ctx.font = "28px 'Hiragino Sans', sans-serif";
+    ctx.fillText("AI写真採点結果", textX, y);
+    if (photo && !portrait) {
+      drawContainedPhoto(ctx, photo, pad, pad + 70, photoBoxW, photoBoxH, theme.photoBg);
+      y = pad + 70 + photoBoxH + 72;
+    } else {
+      y += 86;
+    }
+    ctx.fillStyle = theme.text;
+    ctx.font = "bold 92px 'Hiragino Mincho ProN', serif";
+    ctx.fillText(result.total + "点", textX, y);
+    y += 36;
+    ctx.fillStyle = theme.muted;
+    ctx.font = "26px 'Hiragino Sans', sans-serif";
+    ctx.fillText("総合得点", textX, y);
+    y += 48;
+
     result.categories.forEach(function (category) {
-      ctx.fillStyle = "#f3eee6";
+      ctx.fillStyle = theme.panel;
+      ctx.fillRect(textX, y - 28, textW, 56);
+      ctx.strokeStyle = theme.line;
+      ctx.strokeRect(textX, y - 28, textW, 56);
+      ctx.fillStyle = theme.text;
       ctx.font = "28px 'Hiragino Sans', sans-serif";
-      ctx.fillText(category.name, pad, y);
-      ctx.fillStyle = "#c4a46a";
-      ctx.fillText(String(category.score), pad + contentWidth - 40, y);
-      ctx.fillStyle = "#2b2722";
-      ctx.fillRect(pad + 220, y - 18, contentWidth - 280, 12);
-      ctx.fillStyle = "#c4a46a";
-      ctx.fillRect(pad + 220, y - 18, (contentWidth - 280) * (category.score / category.max), 12);
-      y += 42;
+      ctx.fillText(category.name, textX + 16, y + 8);
+      ctx.fillStyle = theme.accent;
+      ctx.font = "bold 32px 'Hiragino Sans', sans-serif";
+      const scoreLabel = category.score + "/25";
+      ctx.fillText(scoreLabel, textX + textW - 16 - ctx.measureText(scoreLabel).width, y + 10);
+      y += 68;
     });
 
-    y += 18;
+    y += 12;
     blocks.forEach(function (block) {
       if (block.type === "heading") {
-        ctx.fillStyle = "#c4a46a";
-        ctx.font = "bold 32px 'Hiragino Sans', sans-serif";
-        y += 10;
+        ctx.fillStyle = theme.accent;
+        ctx.font = "bold " + bodySize + "px 'Hiragino Sans', sans-serif";
       } else {
-        ctx.fillStyle = "#f3eee6";
-        ctx.font = "30px 'Hiragino Sans', sans-serif";
+        ctx.fillStyle = theme.text;
+        ctx.font = bodySize + "px 'Hiragino Sans', sans-serif";
       }
-      y += drawWrapped(ctx, block.text, pad, y, contentWidth, 44);
-      y += block.type === "heading" ? 8 : 18;
+      y += drawWrapped(ctx, block.text, textX, y, textW, lineHeight);
+      y += 14;
     });
 
     return canvas;
@@ -459,8 +569,8 @@
       try {
         await navigator.share({
           files: [file],
-          title: "写真講評",
-          text: "写真講評 " + state.currentResult.result.total + "点",
+          title: "AI写真採点結果",
+          text: "AI写真採点結果 " + state.currentResult.result.total + "点",
         });
         return;
       } catch (error) {

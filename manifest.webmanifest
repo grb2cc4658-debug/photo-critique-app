@@ -1,7 +1,7 @@
 {
   "name": "写真講評",
   "short_name": "写真講評",
-  "description": "社内写真部向け。5項目100点満点で写真を講評する無料アプリ。",
+  "description": "社内写真部向け。構図・光・色・感動レベルで写真を講評する無料アプリ。",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#12110f",
