@@ -247,7 +247,8 @@ img { max-width: 100%; display: block; }
 }
 
 .bars { display: grid; gap: 8px; margin: 14px 0; }
-.bar-row { display: grid; grid-template-columns: 96px 1fr 42px; gap: 8px; align-items: center; font-size: 13px; }
+.bar-row { display: grid; grid-template-columns: 96px 1fr 52px; gap: 8px; align-items: center; font-size: 13px; }
+.bar-row > span:last-child { font-size: 22px; font-weight: 700; text-align: right; }
 .bar {
   height: 8px;
   background: #2b2722;

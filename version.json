@@ -1,4 +1,4 @@
 {
-  "version": "25",
-  "scoring": "reference-score-size"
+  "version": "26",
+  "scoring": "larger-category-scores"
 }

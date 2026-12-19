@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "25";
+  const APP_VERSION = "26";
   const CARD_FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif';
   const COMMENT_FONT = '"Yomogi", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif';
 
@@ -371,8 +371,9 @@
         document.fonts.load(cardFont(400, 18)),
         document.fonts.load(cardFont(500, 22)),
         document.fonts.load(cardFont(700, 30)),
-        document.fonts.load(cardFont(700, 46)),
+        document.fonts.load(cardFont(700, 64)),
         document.fonts.load(cardFont(700, 154)),
+        document.fonts.load(cardFont(500, 28)),
         document.fonts.load(cardFont(500, 34)),
         document.fonts.load('400 32px "Yomogi"'),
       ]);
@@ -815,7 +816,7 @@
     const commentH = 176;
     const headerH = 68;
     const bannerH = 176;
-    const cardH = 118;
+    const cardH = 142;
     const cardGap = 12;
     const panelHeight = pad + headerH + 14 + bannerH + 16 + cardH * 2 + cardGap + 18 + 50 + critiqueHeight + pad;
     const height = Math.max(1080, panelHeight, photoNaturalH + commentH + pad * 2);
@@ -896,17 +897,17 @@
       ctx.fillStyle = theme.accent;
       ctx.fillText(badge, cx + cardW - 14 - badgeW + 8, cy + 31);
       const num = String(category.score);
-      ctx.font = cardFont(700, 46);
+      ctx.font = cardFont(700, 64);
       const numW = ctx.measureText(num).width;
-      ctx.font = cardFont(500, 22);
+      ctx.font = cardFont(500, 28);
       const denW = ctx.measureText("/25").width;
       const scoreRight = cx + cardW - 16;
       ctx.fillStyle = theme.accent;
-      ctx.font = cardFont(700, 46);
-      ctx.fillText(num, scoreRight - denW - 4 - numW, cy + 96);
+      ctx.font = cardFont(700, 64);
+      ctx.fillText(num, scoreRight - denW - 6 - numW, cy + 118);
       ctx.fillStyle = theme.muted;
-      ctx.font = cardFont(500, 22);
-      ctx.fillText("/25", scoreRight - denW, cy + 94);
+      ctx.font = cardFont(500, 28);
+      ctx.fillText("/25", scoreRight - denW, cy + 114);
     });
 
     y += cardH * 2 + cardGap + 18;
