@@ -1,11 +1,11 @@
-const CACHE = "photo-critique-v21";
+const CACHE = "photo-critique-v23";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=21",
-  "./app.js?v=21",
-  "./critique.js?v=21",
-  "./analyzer.js?v=21",
+  "./styles.css?v=23",
+  "./app.js?v=23",
+  "./critique.js?v=23",
+  "./analyzer.js?v=23",
   "./manifest.webmanifest",
   "./version.json",
   "./icons/icon.svg",

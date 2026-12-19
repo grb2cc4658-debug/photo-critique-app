@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "21";
+  const APP_VERSION = "23";
   const CARD_FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif';
   const COMMENT_FONT = '"Yomogi", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif';
 
@@ -397,6 +397,7 @@
         photoBg: "#ffe8f1",
         comment: "#b83d6c",
         commentWash: "#ffe4ef",
+        commentWash2: "#ffd0e4",
         critiqueBar: "#c4537c",
         critiqueInk: "#ffffff",
         laurel: "#ffffff",
@@ -419,6 +420,7 @@
         photoBg: "#e4ebf2",
         comment: "#1f4f86",
         commentWash: "#e8f1f8",
+        commentWash2: "#dce8f4",
         critiqueBar: "#16365c",
         critiqueInk: "#ffffff",
         laurel: "#d7e6f5",
@@ -439,7 +441,8 @@
       line: "#d7e6f2",
       photoBg: "#eef4f8",
       comment: "#2b5f8a",
-      commentWash: "#e7f1fa",
+      commentWash: "#dcecf8",
+      commentWash2: "#f6dce8",
       critiqueBar: "#1f4f86",
       critiqueInk: "#ffffff",
       laurel: "#ffffff",
@@ -473,12 +476,22 @@
   }
 
   function drawContainedPhoto(ctx, photo, x, y, boxW, boxH, fill) {
+    ctx.save();
+    roundRect(ctx, x, y, boxW, boxH, 10);
+    ctx.clip();
     ctx.fillStyle = fill;
     ctx.fillRect(x, y, boxW, boxH);
     const scale = Math.min(boxW / photo.width, boxH / photo.height);
     const drawW = photo.width * scale;
     const drawH = photo.height * scale;
     ctx.drawImage(photo, x + (boxW - drawW) / 2, y + (boxH - drawH) / 2, drawW, drawH);
+    ctx.restore();
+    ctx.save();
+    roundRect(ctx, x, y, boxW, boxH, 10);
+    ctx.strokeStyle = "rgba(255,255,255,0.72)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
     return { drawW: drawW, drawH: drawH, dx: x + (boxW - drawW) / 2, dy: y + (boxH - drawH) / 2 };
   }
 
@@ -511,17 +524,27 @@
   function drawLeaf(ctx, x, y, flip, color) {
     ctx.save();
     ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = "round";
     ctx.translate(x, y);
     if (flip) ctx.scale(-1, 1);
     ctx.beginPath();
-    ctx.moveTo(0, 34);
-    ctx.quadraticCurveTo(-18, 10, -4, -28);
+    ctx.moveTo(0, 38);
+    ctx.quadraticCurveTo(-16, 6, -4, -34);
     ctx.stroke();
-    [[-12, 16, -0.7], [-14, 2, -0.9], [-10, -12, -1.05], [8, 10, 0.6], [10, -4, 0.85]].forEach(function (leaf) {
+    [
+      [-14, 20, -0.8],
+      [-16, 4, -1.0],
+      [-12, -12, -1.15],
+      [-6, -26, -1.3],
+      [10, 14, 0.65],
+      [12, -2, 0.9],
+      [8, -18, 1.1],
+    ].forEach(function (leaf) {
       ctx.beginPath();
-      ctx.ellipse(leaf[0], leaf[1], 9, 3.4, leaf[2], 0, Math.PI * 2);
+      ctx.moveTo(leaf[0] > 0 ? 0 : -2, leaf[1] + 4);
+      ctx.quadraticCurveTo(leaf[0], leaf[1] - 2, leaf[0] + (leaf[0] > 0 ? 8 : -8), leaf[1] - 8);
+      ctx.quadraticCurveTo(leaf[0], leaf[1] + 6, leaf[0] > 0 ? 0 : -2, leaf[1] + 4);
       ctx.stroke();
     });
     ctx.restore();
@@ -531,43 +554,80 @@
     ctx.save();
     ctx.strokeStyle = color;
     ctx.lineWidth = 2.4;
-    roundRect(ctx, x, y, 28, 20, 5);
+    ctx.lineJoin = "round";
+    roundRect(ctx, x, y + 4, 30, 22, 5);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(x + 14, y + 11, 5.5, 0, Math.PI * 2);
+    ctx.moveTo(x + 8, y + 4);
+    ctx.lineTo(x + 12, y);
+    ctx.lineTo(x + 20, y);
+    ctx.lineTo(x + 24, y + 4);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x + 15, y + 15, 6, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
 
   function drawPhotoComment(ctx, result, theme, x, y, w, h) {
     if (h < 70) return;
-    ctx.fillStyle = theme.bg;
-    ctx.fillRect(x, y, w, h);
-    const bandH = Math.min(156, h - 18);
-    const bandY = y + 14;
-    const wash = ctx.createLinearGradient(x, bandY, x + w, bandY + bandH);
-    wash.addColorStop(0, theme.commentWash);
-    wash.addColorStop(1, theme.wash);
-    roundRect(ctx, x + 8, bandY, w - 16, bandH, 28);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+
+    const wash = ctx.createLinearGradient(x, y, x + w, y + h * 0.2);
+    wash.addColorStop(0, theme.commentWash || theme.bg);
+    wash.addColorStop(0.55, theme.bg);
+    wash.addColorStop(1, theme.commentWash2 || theme.wash);
     ctx.fillStyle = wash;
+    ctx.fillRect(x, y, w, h);
+
+    const fade = ctx.createLinearGradient(x, y, x, y + 28);
+    fade.addColorStop(0, "rgba(255,255,255,0.55)");
+    fade.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = fade;
+    ctx.fillRect(x, y, w, 28);
+
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = theme.commentWash || theme.wash;
+    ctx.beginPath();
+    ctx.ellipse(x + w * 0.34, y + h * 0.62, w * 0.26, Math.max(40, h * 0.28), -0.06, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = theme.commentWash2 || theme.wash;
+    ctx.beginPath();
+    ctx.ellipse(x + w * 0.70, y + h * 0.50, w * 0.24, Math.max(36, h * 0.24), 0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
     const lines = cardCommentLines(result);
     const ink = theme.comment || theme.accent;
-    const mid = bandY + bandH / 2;
-    drawLeaf(ctx, x + 42, mid + 4, false, theme.accent);
-    drawLeaf(ctx, x + w - 42, mid + 4, true, theme.accent);
-    drawCameraMark(ctx, x + 78, mid - 28, theme.accent);
-    const textX = x + 120;
-    const maxW = w - 120 - 64;
-    let fontSize = 32;
+    const mid = y + Math.min(h * 0.52, Math.max(78, h / 2));
+    drawLeaf(ctx, x + 46, mid + 10, false, theme.accent);
+    drawLeaf(ctx, x + w - 46, mid + 10, true, theme.accent);
+    drawCameraMark(ctx, x + 88, mid - 36, ink);
+
+    const textX = x + 132;
+    const maxW = w - 132 - 78;
+    let fontSize = 34;
     ctx.font = "400 " + fontSize + "px " + COMMENT_FONT;
     while (fontSize > 22 && (ctx.measureText(lines[0]).width > maxW || ctx.measureText(lines[1]).width > maxW)) {
       fontSize -= 1;
       ctx.font = "400 " + fontSize + "px " + COMMENT_FONT;
     }
     ctx.fillStyle = ink;
-    ctx.fillText(lines[0], textX, mid - 8);
-    ctx.fillText(lines[1], textX, mid + 30);
+    ctx.fillText(lines[0], textX, mid - 10);
+    ctx.fillText(lines[1], textX + 8, mid + 30);
+
+    ctx.strokeStyle = theme.accent;
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(textX + 18, mid + 46);
+    ctx.quadraticCurveTo(textX + maxW * 0.46, mid + 58, textX + Math.min(maxW - 28, 340), mid + 42);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -606,12 +666,18 @@
 
   function fillSoftCard(ctx, x, y, w, h, r, fill) {
     ctx.save();
-    ctx.shadowColor = "rgba(36, 64, 96, 0.10)";
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 5;
+    ctx.shadowColor = "rgba(36, 64, 96, 0.08)";
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 4;
     roundRect(ctx, x, y, w, h, r);
     ctx.fillStyle = fill;
     ctx.fill();
+    ctx.restore();
+    ctx.save();
+    roundRect(ctx, x, y, w, h, r);
+    ctx.strokeStyle = "rgba(255,255,255,0.55)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -732,6 +798,9 @@
     bgWash.addColorStop(1, theme.wash);
     ctx.fillStyle = bgWash;
     ctx.fillRect(0, 0, width, height);
+    ctx.strokeStyle = "rgba(255,255,255,0.7)";
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, width - 10, height - 10);
 
     if (photo) {
       const photoBoxH = Math.min(photoNaturalH, height - pad * 2 - commentH);
@@ -772,6 +841,12 @@
       const cx = panelX + (index % 2) * (cardW + gap);
       const cy = y + Math.floor(index / 2) * (cardH + gap);
       fillSoftCard(ctx, cx, cy, cardW, cardH, 18, theme.panel);
+      ctx.save();
+      roundRect(ctx, cx, cy, cardW, cardH, 18);
+      ctx.strokeStyle = theme.line;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
       drawCategoryIcon(ctx, category.id, cx + 16, cy + 18, theme.accent);
       ctx.fillStyle = theme.text;
       ctx.font = cardFont(500, 20);
