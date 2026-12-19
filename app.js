@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "14";
+  const APP_VERSION = "16";
 
   const state = {
     photoDataUrl: "",
@@ -170,11 +170,9 @@
       const width = (category.score / category.max) * 100;
       return '<div class="bar-row"><span>' + category.name + '</span><div class="bar"><span style="width:' + width + '%"></span></div><span>' + category.score + "</span></div>";
     }).join("");
-    const reviews = result.persona.band === "critic"
-      ? result.categories.map(function (category) {
-        return '<div class="category-review"><strong>' + category.name + " " + category.score + "/25</strong><p>" + category.comment + "</p></div>";
-      }).join("")
-      : "";
+    const reviews = result.categories.map(function (category) {
+      return '<div class="category-review"><strong>' + category.name + " " + category.score + "/25</strong><p>" + category.comment + "</p></div>";
+    }).join("");
     els.resultCard.innerHTML =
       (meta.photoDataUrl ? '<img class="result-photo" src="' + meta.photoDataUrl + '" alt="講評した写真" />' : "") +
       '<div class="persona-chip">' + result.persona.role + " ・ " + result.persona.tone + "</div>" +
@@ -343,26 +341,21 @@
     let r = 0;
     let g = 0;
     let b = 0;
+    let sat = 0;
     let n = 0;
     for (let i = 0; i < data.length; i += 4) {
       r += data[i];
       g += data[i + 1];
       b += data[i + 2];
+      const max = Math.max(data[i], data[i + 1], data[i + 2]);
+      const min = Math.min(data[i], data[i + 1], data[i + 2]);
+      sat += max === 0 ? 0 : (max - min) / max;
       n += 1;
     }
     r = Math.round(r / n);
     g = Math.round(g / n);
     b = Math.round(b / n);
-    const dark = (r + g + b) / 3 < 140;
-    return {
-      bg: dark ? "#141311" : "#f3efe6",
-      panel: dark ? "#1d1b18" : "#fffdf8",
-      text: dark ? "#f4efe6" : "#1d1914",
-      muted: dark ? "#b7aea0" : "#6a6358",
-      accent: dark ? "#f0e2c4" : "#3d3428",
-      line: dark ? "rgba(244,239,230,0.16)" : "rgba(29,25,20,0.12)",
-      photoBg: dark ? "#0f0e0c" : "#e8e2d6",
-    };
+    return { r: r, g: g, b: b, sat: sat / n, gray: sat / n < 0.12 };
   }
 
   function cardTheme(band, photo) {
@@ -370,22 +363,61 @@
       return {
         bg: "#fff6f9",
         panel: "#ffffff",
+        header: "#f4c2d4",
+        banner: "#f7d3e0",
         text: "#4a3040",
         muted: "#8a6172",
-        accent: "#e56b96",
+        accent: "#c4537c",
+        score: "#9d2f5c",
         line: "#f3c6d6",
+        chip: "#fff0f5",
         photoBg: "#ffe8f0",
       };
     }
-    if (band === "critic" && photo) return samplePhotoColors(photo);
+    if (band === "osaka") {
+      return {
+        bg: "#101114",
+        panel: "#181a1f",
+        header: "#1d2430",
+        banner: "#243044",
+        text: "#f3f5f8",
+        muted: "#b7c0cc",
+        accent: "#d7dee8",
+        score: "#ffffff",
+        line: "#2c3442",
+        chip: "#222833",
+        photoBg: "#0b0c0e",
+      };
+    }
+    const sample = photo ? samplePhotoColors(photo) : { r: 70, g: 110, b: 160, sat: 0.2, gray: false };
+    if (sample.gray) {
+      return {
+        bg: "#eef3f8",
+        panel: "#ffffff",
+        header: "#16365c",
+        banner: "#1f4f86",
+        text: "#16324f",
+        muted: "#5d7388",
+        accent: "#1f4f86",
+        score: "#ffffff",
+        line: "#d5e2ee",
+        chip: "#f4f8fb",
+        photoBg: "#d9e2ea",
+      };
+    }
+    const accent = "rgb(" + Math.max(40, sample.r - 30) + "," + Math.max(50, sample.g - 20) + "," + Math.min(170, sample.b + 20) + ")";
     return {
-      bg: "#0b0b0b",
-      panel: "#161616",
-      text: "#f4f4f4",
-      muted: "#b3b3b3",
-      accent: "#ececec",
-      line: "#3a3a3a",
-      photoBg: "#111111",
+      bg: "#f7f1ea",
+      panel: "#ffffff",
+      header: accent,
+      banner: "rgb(" + Math.min(255, sample.r + 40) + "," + Math.min(255, sample.g + 30) + "," + Math.min(255, sample.b + 40) + ")",
+      text: "#243140",
+      muted: "#6b7784",
+      accent: accent,
+      score: "#1d3348",
+      line: "#eadfd4",
+      chip: "#fffaf6",
+      photoBg: "#efe6dc",
     };
   }
 
@@ -415,57 +447,131 @@
     ctx.restore();
   }
 
-  function drawContainedPhoto(ctx, photo, x, y, boxW, boxH, fill) {
+  function drawCoverPhoto(ctx, photo, x, y, boxW, boxH, fill) {
     ctx.fillStyle = fill;
     ctx.fillRect(x, y, boxW, boxH);
-    const scale = Math.min(boxW / photo.width, boxH / photo.height);
+    const scale = Math.max(boxW / photo.width, boxH / photo.height);
     const drawW = photo.width * scale;
     const drawH = photo.height * scale;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, boxW, boxH);
+    ctx.clip();
     ctx.drawImage(photo, x + (boxW - drawW) / 2, y + (boxH - drawH) / 2, drawW, drawH);
+    ctx.restore();
   }
 
-  function critiqueBlocks(result) {
-    const blocks = [];
-    if (result.persona.band === "critic") {
-      result.categories.forEach(function (category) {
-        blocks.push({ type: "heading", text: category.name + "：" + category.score + "/25" });
-        blocks.push({ type: "body", text: category.comment });
-      });
-      return blocks;
+  function roundRect(ctx, x, y, w, h, r) {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.arcTo(x + w, y, x + w, y + h, radius);
+    ctx.arcTo(x + w, y + h, x, y + h, radius);
+    ctx.arcTo(x, y + h, x, y, radius);
+    ctx.arcTo(x, y, x + w, y, radius);
+    ctx.closePath();
+  }
+
+  function drawLaurel(ctx, x, y, flip, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.translate(x, y);
+    if (flip) ctx.scale(-1, 1);
+    ctx.beginPath();
+    ctx.moveTo(0, 46);
+    ctx.quadraticCurveTo(-18, 10, -8, -28);
+    ctx.stroke();
+    for (let i = 0; i < 5; i += 1) {
+      const ly = 34 - i * 14;
+      ctx.beginPath();
+      ctx.ellipse(-10, ly, 8, 4, -0.7, 0, Math.PI * 2);
+      ctx.stroke();
     }
-    result.paragraphs.forEach(function (paragraph) {
-      blocks.push({ type: "body", text: paragraph });
+    ctx.restore();
+  }
+
+  function drawCategoryIcon(ctx, id, x, y, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2.4;
+    if (id === "composition") {
+      ctx.strokeRect(x, y, 22, 18);
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y + 14);
+      ctx.lineTo(x + 10, y + 8);
+      ctx.lineTo(x + 14, y + 12);
+      ctx.lineTo(x + 19, y + 6);
+      ctx.stroke();
+    } else if (id === "light") {
+      ctx.beginPath();
+      ctx.arc(x + 11, y + 10, 6, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 8; i += 1) {
+        const a = (Math.PI * 2 * i) / 8;
+        ctx.beginPath();
+        ctx.moveTo(x + 11 + Math.cos(a) * 9, y + 10 + Math.sin(a) * 9);
+        ctx.lineTo(x + 11 + Math.cos(a) * 12, y + 10 + Math.sin(a) * 12);
+        ctx.stroke();
+      }
+    } else if (id === "color") {
+      ctx.beginPath();
+      ctx.arc(x + 11, y + 11, 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x + 8, y + 8, 2, 0, Math.PI * 2);
+      ctx.arc(x + 14, y + 8, 2, 0, Math.PI * 2);
+      ctx.arc(x + 11, y + 14, 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      drawHeart(ctx, x + 11, y + 2, 16, color);
+    }
+    ctx.restore();
+  }
+
+  function scoreLabel(score) {
+    if (score >= 22) return "良い";
+    if (score >= 19) return "やや良い";
+    if (score >= 16) return "標準";
+    return "弱い";
+  }
+
+  function critiqueSections(result) {
+    return result.categories.map(function (category) {
+      return { title: category.name + " " + category.score + "/25", body: category.comment };
     });
-    return blocks;
+  }
+
+  function bannerInk(theme, band) {
+    if (band === "osaka") return "#ffffff";
+    if (band === "love") return theme.score;
+    return theme.score === "#ffffff" ? "#ffffff" : theme.score;
+  }
+
+  function headerInk(band) {
+    return band === "love" ? "#4a3040" : "#ffffff";
   }
 
   async function buildResultCardCanvas() {
     const result = state.currentResult.result;
     const meta = state.currentResult.meta;
     const photo = meta.photoDataUrl ? await loadImage(meta.photoDataUrl) : null;
-    const portrait = photo ? photo.height > photo.width : false;
     const theme = cardTheme(result.persona.band, photo);
-    const blocks = critiqueBlocks(result);
+    const sections = critiqueSections(result);
+    const width = 1600;
+    const pad = 28;
+    const photoW = 930;
+    const panelX = photoW + 18;
+    const panelW = width - panelX - pad;
     const measure = document.createElement("canvas").getContext("2d");
-    const width = portrait ? 1920 : 1080;
-    const pad = 48;
-    const photoBoxW = portrait ? 980 : width - pad * 2;
-    const photoBoxH = portrait ? 980 : (photo ? Math.round(photoBoxW * (photo.height / photo.width)) : 0);
-    const textX = portrait ? 1048 : pad;
-    const textW = portrait ? width - textX - pad : width - pad * 2;
-    const bodySize = portrait ? 30 : 32;
-    const lineHeight = portrait ? 44 : 46;
-
-    measure.font = bodySize + "px 'Hiragino Sans', sans-serif";
-    let textHeight = 280;
-    blocks.forEach(function (block) {
-      measure.font = block.type === "heading" ? "bold " + bodySize + "px 'Hiragino Sans', sans-serif" : bodySize + "px 'Hiragino Sans', sans-serif";
-      textHeight += wrapLines(measure, block.text, textW).length * lineHeight + 16;
+    measure.font = "18px 'Hiragino Sans', sans-serif";
+    let critiqueHeight = 36;
+    sections.forEach(function (section) {
+      if (section.title) critiqueHeight += 26;
+      critiqueHeight += wrapLines(measure, section.body, panelW - 36).length * 24 + 10;
     });
-
-    const height = portrait
-      ? Math.max(1080, textHeight + pad * 2)
-      : pad + 70 + (photo ? photoBoxH + 36 : 0) + textHeight + pad;
+    const height = Math.max(1060, 28 + 78 + 166 + 92 * 2 + 12 + 16 + 54 + critiqueHeight + 28);
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -473,64 +579,109 @@
     ctx.fillStyle = theme.bg;
     ctx.fillRect(0, 0, width, height);
 
-    if (result.persona.band === "love") {
-      const heartX = portrait ? textX + 18 : 70;
-      drawHeart(ctx, heartX, 36, 28, theme.accent);
-      drawHeart(ctx, width - 78, 42, 22, theme.accent);
-      drawSpark(ctx, heartX + 48, 58, 10, theme.accent);
-      drawSpark(ctx, width - 120, 70, 8, theme.accent);
-    }
-
-    if (photo && portrait) {
-      drawContainedPhoto(ctx, photo, pad, pad, photoBoxW, height - pad * 2, theme.photoBg);
-    }
-
-    let y = pad + 36;
-    ctx.fillStyle = theme.accent;
-    ctx.font = "28px 'Hiragino Sans', sans-serif";
-    ctx.fillText("AI写真採点結果", textX, y);
-    if (photo && !portrait) {
-      drawContainedPhoto(ctx, photo, pad, pad + 70, photoBoxW, photoBoxH, theme.photoBg);
-      y = pad + 70 + photoBoxH + 72;
-    } else {
-      y += 86;
-    }
-    ctx.fillStyle = theme.text;
-    ctx.font = "bold 92px 'Hiragino Mincho ProN', serif";
-    ctx.fillText(result.total + "点", textX, y);
-    y += 36;
-    ctx.fillStyle = theme.muted;
-    ctx.font = "26px 'Hiragino Sans', sans-serif";
-    ctx.fillText("総合得点", textX, y);
-    y += 48;
-
-    result.categories.forEach(function (category) {
-      ctx.fillStyle = theme.panel;
-      ctx.fillRect(textX, y - 28, textW, 56);
-      ctx.strokeStyle = theme.line;
-      ctx.strokeRect(textX, y - 28, textW, 56);
-      ctx.fillStyle = theme.text;
-      ctx.font = "28px 'Hiragino Sans', sans-serif";
-      ctx.fillText(category.name, textX + 16, y + 8);
-      ctx.fillStyle = theme.accent;
-      ctx.font = "bold 32px 'Hiragino Sans', sans-serif";
-      const scoreLabel = category.score + "/25";
-      ctx.fillText(scoreLabel, textX + textW - 16 - ctx.measureText(scoreLabel).width, y + 10);
-      y += 68;
-    });
-
-    y += 12;
-    blocks.forEach(function (block) {
-      if (block.type === "heading") {
-        ctx.fillStyle = theme.accent;
-        ctx.font = "bold " + bodySize + "px 'Hiragino Sans', sans-serif";
+    if (photo) {
+      if (photo.height > photo.width) {
+        ctx.fillStyle = theme.photoBg;
+        ctx.fillRect(pad, pad, photoW - pad, height - pad * 2);
+        const scale = Math.min((photoW - pad) / photo.width, (height - pad * 2) / photo.height);
+        const drawW = photo.width * scale;
+        const drawH = photo.height * scale;
+        ctx.drawImage(photo, pad + (photoW - pad - drawW) / 2, pad + (height - pad * 2 - drawH) / 2, drawW, drawH);
       } else {
-        ctx.fillStyle = theme.text;
-        ctx.font = bodySize + "px 'Hiragino Sans', sans-serif";
+        drawCoverPhoto(ctx, photo, pad, pad, photoW - pad, height - pad * 2, theme.photoBg);
       }
-      y += drawWrapped(ctx, block.text, textX, y, textW, lineHeight);
-      y += 14;
+    }
+
+    let y = pad;
+    roundRect(ctx, panelX, y, panelW, 64, 16);
+    ctx.fillStyle = theme.header;
+    ctx.fill();
+    ctx.fillStyle = headerInk(result.persona.band);
+    ctx.font = "bold 30px 'Hiragino Sans', sans-serif";
+    ctx.fillText("AI写真採点結果", panelX + 78, y + 42);
+    ctx.strokeStyle = headerInk(result.persona.band);
+    ctx.lineWidth = 3;
+    ctx.strokeRect(panelX + 28, y + 20, 28, 22);
+    ctx.beginPath();
+    ctx.arc(panelX + 42, y + 31, 6, 0, Math.PI * 2);
+    ctx.stroke();
+
+    y += 78;
+    roundRect(ctx, panelX, y, panelW, 150, 18);
+    ctx.fillStyle = theme.banner;
+    ctx.fill();
+    ctx.fillStyle = bannerInk(theme, result.persona.band);
+    ctx.font = "22px 'Hiragino Sans', sans-serif";
+    ctx.fillText("総合得点", panelX + 28, y + 38);
+    ctx.font = "bold 92px 'Hiragino Sans', sans-serif";
+    const totalText = String(result.total);
+    const totalW = ctx.measureText(totalText).width;
+    ctx.fillText(totalText, panelX + (panelW - totalW) / 2 - 18, y + 112);
+    ctx.font = "28px 'Hiragino Sans', sans-serif";
+    ctx.fillText("/100点", panelX + (panelW - totalW) / 2 + totalW - 8, y + 112);
+    drawLaurel(ctx, panelX + 58, y + 78, false, ctx.fillStyle);
+    drawLaurel(ctx, panelX + panelW - 58, y + 78, true, ctx.fillStyle);
+
+    y += 166;
+    const gap = 12;
+    const cardW = (panelW - gap) / 2;
+    const cardH = 92;
+    result.categories.forEach(function (category, index) {
+      const cx = panelX + (index % 2) * (cardW + gap);
+      const cy = y + Math.floor(index / 2) * (cardH + gap);
+      roundRect(ctx, cx, cy, cardW, cardH, 14);
+      ctx.fillStyle = theme.panel;
+      ctx.fill();
+      ctx.strokeStyle = theme.line;
+      ctx.stroke();
+      drawCategoryIcon(ctx, category.id, cx + 14, cy + 16, theme.accent);
+      ctx.fillStyle = theme.text;
+      ctx.font = "20px 'Hiragino Sans', sans-serif";
+      ctx.fillText(category.name, cx + 44, cy + 34);
+      ctx.fillStyle = theme.accent;
+      ctx.font = "bold 30px 'Hiragino Sans', sans-serif";
+      const label = category.score + "/25";
+      ctx.fillText(label, cx + cardW - 16 - ctx.measureText(label).width, cy + 68);
+      ctx.font = "16px 'Hiragino Sans', sans-serif";
+      ctx.fillText(scoreLabel(category.score), cx + cardW - 16 - ctx.measureText(scoreLabel(category.score)).width, cy + 34);
     });
+
+    y += cardH * 2 + gap + 16;
+    roundRect(ctx, panelX, y, panelW, 42, 12);
+    ctx.fillStyle = theme.header;
+    ctx.fill();
+    ctx.fillStyle = headerInk(result.persona.band);
+    ctx.font = "bold 22px 'Hiragino Sans', sans-serif";
+    ctx.fillText("講評", panelX + 22, y + 28);
+
+    y += 54;
+    const remain = height - pad - y;
+    roundRect(ctx, panelX, y, panelW, remain, 16);
+    ctx.fillStyle = theme.panel;
+    ctx.fill();
+    let textY = y + 28;
+    const textX = panelX + 18;
+    const textW = panelW - 36;
+    sections.forEach(function (section) {
+      if (section.title) {
+        ctx.fillStyle = theme.accent;
+        ctx.font = "bold 20px 'Hiragino Sans', sans-serif";
+        ctx.fillText(section.title, textX, textY);
+        textY += 26;
+      }
+      ctx.fillStyle = theme.text;
+      ctx.font = "18px 'Hiragino Sans', sans-serif";
+      wrapLines(ctx, section.body, textW).forEach(function (line) {
+        ctx.fillText(line, textX, textY);
+        textY += 24;
+      });
+      textY += 10;
+    });
+
+    if (result.persona.band === "love") {
+      drawHeart(ctx, width - 70, 36, 22, theme.accent);
+      drawSpark(ctx, width - 108, 48, 8, theme.accent);
+    }
 
     return canvas;
   }

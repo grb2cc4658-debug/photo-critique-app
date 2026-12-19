@@ -1,6 +1,6 @@
 (function (global) {
   const CAPTION_URL = "https://imagecaptionapi.com/caption.php";
-  const CAPTION_STYLE = "この写真を日本語で詳しく説明してください。主題、構図、光の方向と質と立体感、ハイライトとシャドウ、色、瞬間、独自性、雰囲気。作品として見るための具体物と位置関係を書いてください。";
+  const CAPTION_STYLE = "この写真を日本語で詳しく説明してください。主題、構図、光の方向と質と立体感、ハイライトとシャドウ、色と階調、瞬間、独自性、雰囲気。作品として見るための具体物の名前と位置関係、良いところと足りないところを書いてください。";
 
   function loadImage(src) {
     return new Promise(function (resolve, reject) {
@@ -208,62 +208,67 @@
     const portrait = meta && meta.genre === "portrait";
     const tone = relativeTone(stats);
 
-    let composition = 16;
-    if (stats.centerShare >= 0.12 && stats.centerShare <= 0.30) composition += 1;
-    else if (stats.centerShare > 0.38) composition -= 2;
-    else if (stats.centerShare < 0.08) composition -= 1;
-    if (stats.balance > 0.90) composition += 1;
+    const mono = stats.saturation < 0.12 || captionHas(caption, ["モノクロ", "白黒", "モノトーン"]);
+
+    let composition = 18;
+    if (stats.centerShare >= 0.10 && stats.centerShare <= 0.32) composition += 1;
+    else if (stats.centerShare > 0.40) composition -= 1;
+    if (stats.balance > 0.90) composition += 2;
     if (stats.maxEdgeShare < 0.28) composition += 1;
     if (tone.edgeMean < 2.0 && tone.detailP95 < 8) composition -= 2;
     if (weakSubject) composition -= 2;
     if (graphic) composition -= 2;
-    if (landscape && stats.centerShare >= 0.14 && stats.centerShare <= 0.26) composition += 1;
+    if (captionHas(caption, ["構図", "対称", "遠近", "導線", "配置"])) composition += 1;
     if (portrait && captionHas(caption, ["顔", "瞳", "目", "肖像"])) composition += 1;
     if (blurred) composition -= 2;
-    if (composition >= 19 && unique && !weakSubject && !graphic && !blurred) composition += 1;
-    composition = clamp(composition, 8, 24);
+    if (composition >= 20 && unique && !weakSubject && !graphic && !blurred) composition += 1;
+    composition = clamp(composition, 10, 24);
 
-    let light = 16;
-    if (tone.contrast >= 0.32 && tone.contrast <= 0.72) light += 2;
-    else if (tone.contrast >= 0.24) light += 1;
+    let light = 18;
+    if (tone.contrast >= 0.30 && tone.contrast <= 0.90) light += 2;
+    else if (tone.contrast >= 0.22) light += 1;
     else if (tone.contrast < 0.18) light -= 2;
-    if (stats.highlightRatio > 0.10) light -= 2;
-    else if (stats.highlightRatio > 0.05) light -= 1;
-    if (stats.shadowRatio > 0.38 && tone.detailP95 < 10) light -= 2;
-    else if (stats.shadowRatio > 0.26 && tone.sharpness < 8) light -= 1;
+    if (stats.highlightRatio > 0.12) light -= 2;
+    else if (stats.highlightRatio > 0.08) light -= 1;
+    if (stats.shadowRatio > 0.42 && tone.detailP95 < 10) light -= 2;
     if (clippedHighlight) light -= 1;
     if (crushedSubject) light -= 2;
     if (graphic) light -= 2;
     if (modeledLight && !flatLight) light += 1;
     else if (flatLight) light -= 1;
-    if (light >= 19 && unique && !graphic && !clippedHighlight) light += 1;
-    light = clamp(light, 8, 24);
+    if (captionHas(caption, ["光", "陰影", "シルエット", "ドラマ"])) light += 1;
+    light = clamp(light, 10, 24);
 
-    let color = 16;
-    if (stats.saturation >= 0.16 && stats.saturation <= 0.50) color += 1;
-    else if (stats.saturation < 0.10) color -= 2;
-    if (stats.saturation > 0.72) color -= landscape ? 1 : 2;
-    else if (stats.saturation > 0.60) color -= 1;
-    if (Math.abs(stats.warmth) > 62) color -= 1;
-    if (tone.contrast >= 0.30 && tone.contrast <= 0.74) color += 1;
+    let color = 18;
+    if (mono) {
+      if (tone.contrast >= 0.34) color += 2;
+      else if (tone.contrast >= 0.24) color += 1;
+      if (captionHas(caption, ["モノクロ", "白黒", "階調", "トーン"])) color += 1;
+    } else {
+      if (stats.saturation >= 0.16 && stats.saturation <= 0.52) color += 1;
+      else if (stats.saturation < 0.10) color -= 1;
+      if (stats.saturation > 0.72) color -= landscape ? 1 : 2;
+      else if (stats.saturation > 0.60) color -= 1;
+      if (Math.abs(stats.warmth) > 62) color -= 1;
+      if (captionHas(caption, ["対比", "統一", "トーン", "暖色", "グラデーション"])) color += 1;
+    }
+    if (tone.contrast >= 0.30) color += 1;
     else if (tone.contrast < 0.18) color -= 1;
     if (graphic) color -= 2;
-    if (captionHas(caption, ["対比", "統一", "トーン"])) color += 1;
-    if (color >= 19 && unique && !graphic) color += 1;
-    color = clamp(color, 8, 24);
+    color = clamp(color, 10, 24);
 
-    let emotion = 15;
+    let emotion = 17;
     if (captionHas(caption, ["主題", "顔", "人物", "肖像", "視線"])) emotion += 1;
-    if (captionHas(caption, ["雰囲気", "印象", "物語"])) emotion += 1;
+    if (captionHas(caption, ["雰囲気", "印象", "物語", "静か"])) emotion += 1;
     if (unique) emotion += 1;
-    if (composition >= 18 && color >= 18) emotion += 1;
-    if (modeledLight) emotion += 1;
+    if (composition >= 20 && color >= 19) emotion += 1;
+    if (modeledLight || captionHas(caption, ["対比", "ドラマ"])) emotion += 1;
     if (weakSubject) emotion -= 2;
     if (graphic) emotion -= 3;
     if (blurred) emotion -= 2;
     if (portrait && captionHas(caption, ["目", "瞳", "表情"])) emotion += 1;
     emotion = Math.min(emotion, Math.max(composition, light, color) + 2);
-    emotion = clamp(emotion, 8, 24);
+    emotion = clamp(emotion, 10, 24);
 
     let scores = {
       composition: composition,
@@ -323,39 +328,88 @@
     return found || "";
   }
 
-  function categoryNotes(stats, scores, caption) {
-    const compositionSeen = pickCaption(caption, ["構図"], ["構図", "配置", "余白"]);
-    const lightSeen = pickCaption(caption, ["光"], ["光源", "露出", "ハイライト", "グラデーション", "陰影"]);
-    const colorSeen = pickCaption(caption, ["色"], ["配色", "彩度", "色数"]);
-    const moodSeen = pickCaption(caption, ["雰囲気", "感動"], ["雰囲気", "印象", "瞬間"]);
-    const compGood = stats.centerShare <= 0.28 ? "主題の位置に大きな破綻はない" : "中央への寄りが強く、画面が単調";
-    const lightGood = stats.highlightRatio < 0.08 ? "光の方向と明暗が作品の空気を作っている" : "ハイライトの飛びが主題を弱めている";
-    const colorGood = stats.saturation >= 0.18 && stats.saturation <= 0.48 ? "色の暴れは少ない" : "彩度か色温度に偏りがある";
-    const emotionGood = scores.emotion >= 18 ? "見る理由が画面に残っている" : "この写真でなければ成立しない強さが弱い";
-    function shortNote(text, fallback) {
-      const value = String(text || fallback || "").replace(/\s+/g, " ").trim();
-      return value.length > 36 ? value.slice(0, 36) : value;
-    }
+  function clipNote(text, fallback, max) {
+    const value = String(text || fallback || "").replace(/\s+/g, " ").trim().replace(/[。！？]$/, "");
+    if (value.length <= max) return value;
+    const cut = value.slice(0, max);
+    const idx = Math.max(cut.lastIndexOf("、"), cut.lastIndexOf("。"));
+    return (idx > 24 ? cut.slice(0, idx) : cut).replace(/[。！？、]$/, "");
+  }
+
+  function pickGoodSentence(caption, labels, keywords, fallback) {
+    const sentences = captionSentences(caption);
+    const labeled = sentences.find(function (sentence) {
+      return labels.some(function (label) {
+        return sentence.indexOf(label) === 0 || sentence.indexOf(label + "は") === 0 || sentence.indexOf(label + "の") >= 0 && sentence.indexOf(label) < 8;
+      });
+    });
+    const found = labeled || sentences.find(function (sentence) {
+      return keywords.some(function (keyword) { return sentence.indexOf(keyword) >= 0; });
+    });
+    return found || fallback;
+  }
+
+  function subjectHint(caption, meta) {
+    const text = String(caption || "");
+    const nouns = ["建物", "クレーン", "人物", "顔", "通路", "港", "車", "花", "鳥", "船"];
+    const found = nouns.find(function (noun) { return text.indexOf(noun) >= 0; });
+    if (found) return found;
+    if (text.indexOf("空") >= 0) return "空";
+    return (meta && meta.genreName) || "主題";
+  }
+
+  function categoryNotes(stats, scores, caption, meta) {
+    const compositionSeen = pickGoodSentence(caption, ["構図"], ["対称", "遠近", "水平", "配置", "余白"], "");
+    const lightSeen = pickGoodSentence(caption, ["光"], ["陰影", "逆光", "シルエット", "立体", "ハイライト"], "");
+    const colorSeen = pickGoodSentence(caption, ["色"], ["階調", "モノクロ", "グラデーション", "暖色", "彩度"], "");
+    const moodSeen = pickGoodSentence(caption, ["雰囲気", "感動"], ["瞬間", "独自", "印象", "静けさ", "孤独"], "");
+    const subject = subjectHint(caption, meta);
+    const mono = stats.saturation < 0.12 || captionHas(caption, ["モノクロ", "白黒", "モノトーン"]);
+    const flatLight = captionHas(caption, ["平坦", "均一", "のっぺり", "立体感はほとんど", "ドラマは弱"]);
+    const wideSky = captionHas(caption, ["空の面積", "空が広", "大部分を占める", "壮大な空", "余白が"]);
+    const silhouette = captionHas(caption, ["シルエット", "逆光"]);
     return {
       composition: {
-        good: shortNote(compositionSeen, compGood),
-        bad: scores.composition >= 20 ? "決定的な切り取りと視線誘導がまだ一段足りない" : "主題の置き方と余白の設計が弱い",
-        fix: "主題を三分割の交点寄りへ置き、不要な余白を切る",
+        good: clipNote(compositionSeen, stats.balance > 0.9 ? "主題の位置と画面の均衡に大きな破綻はない" : "主題の置き方と余白の設計が弱い", 90),
+        bad: wideSky
+          ? "空や余白の面積が大きく、" + subject + "が小さく見えやすい"
+          : scores.composition >= 22
+            ? subject + "へ視線が集まりすぎて、狙いが強く見えやすい"
+            : subject + "の置き方と周辺の整理がまだ一段足りない",
+        fix: wideSky
+          ? "手前や周辺の面積を少し減らし、" + subject + "の存在感を上げる"
+          : "立ち位置と切り取りを詰め、" + subject + "と周辺の関係をさらに厳密に整える",
       },
       light: {
-        good: shortNote(lightSeen, lightGood),
-        bad: scores.light >= 20 ? "光の方向と立体感が作品の決め手まで届いていない" : "光が被写体の表情や立体感まで届いていない",
-        fix: "被写体に当たる光の向きと陰影を決め、作品の空気に合わせて撮る",
+        good: clipNote(lightSeen, stats.highlightRatio < 0.08 ? "光の方向と明暗が作品の空気を作っている" : "ハイライトの飛びが主題を弱めている", 90),
+        bad: flatLight
+          ? "光そのもののドラマは弱く、" + subject + "の立体感や陰影も控えめ"
+          : silhouette
+            ? "被写体側の情報量が少なく、光による立体感や劇的な明暗は弱い"
+            : scores.light >= 20
+              ? "光の見せ場が一つに絞り切れていない"
+              : "光が" + subject + "の立体感や空気まで届いていない",
+        fix: silhouette || flatLight
+          ? subject + "に光が差す瞬間や斜光を狙い、陰影で立体感を足す"
+          : "見せたい部分に光を集め、影との差で" + subject + "を立てる",
       },
       color: {
-        good: shortNote(colorSeen, colorGood),
-        bad: scores.color >= 20 ? "色が作品の意図をまだ押し切れていない" : "色の方針が散って、画面の印象が定まらない",
-        fix: "主となる色を一つ決め、余計な色被りと彩度を落とす",
+        good: clipNote(colorSeen, mono ? "モノクロや階調の方針が題材と大きく外れてはいない" : "色の暴れは少なく、画面の調子は保たれている", 90),
+        bad: mono
+          ? "階調がやや均質で、中間調の情報量が少ない"
+          : scores.color >= 21
+            ? "全体の色調がまとまりすぎて、色そのものが作品の決定打になっていない"
+            : "色の方針が散って、画面の印象が定まらない",
+        fix: mono
+          ? "明るい部分を残しながら暗い部分を締め、" + subject + "の質感を中間調で拾う"
+          : "残す色を決め、" + subject + "と背景の階調差をさらに明確にする",
       },
       emotion: {
-        good: shortNote(moodSeen, emotionGood),
-        bad: scores.emotion >= 20 ? "瞬間と独自性が最高点の理由になっていない" : "きれいに写っているだけで、見る理由が弱い",
-        fix: "この写真でしか撮れない瞬間か配置を先に決めて撮り直す",
+        good: clipNote(moodSeen, scores.emotion >= 18 ? "見る理由が画面に残っている" : "この写真でなければ成立しない強さが弱い", 90),
+        bad: scores.emotion >= 18
+          ? "見る側の感情を一気に揺さぶる決定的な瞬間や物語性までは届いていない"
+          : "きれいに写っているだけで、" + subject + "を見る理由が弱い",
+        fix: "光、動き、小さな痕跡など一点だけ決定的な要素を入れ、" + subject + "固有の物語性を強める",
       },
     };
   }
@@ -365,7 +419,7 @@
     const seen = describeScene(stats, meta, caption);
     const subjectRaw = pickCaption(caption, ["主題"], ["主題", "写っている"]) || captionSentences(caption)[0] || seen;
     const subject = subjectRaw.length > 42 ? subjectRaw.slice(0, 42) : subjectRaw;
-    const notes = categoryNotes(stats, scores, caption);
+    const notes = categoryNotes(stats, scores, caption, meta);
     const weak = [
       ["構図", scores.composition],
       ["光", scores.light],
@@ -373,35 +427,47 @@
       ["感動レベル", scores.emotion],
     ].sort(function (a, b) { return a[1] - b[1]; })[0][0];
 
-    if (persona.id === "critic") {
-      return {
-        seen: seen,
-        overall: "総合" + total + "点。完成度は足りているが、作品として出すにはまだ穴がある。弱いのは" + weak + "。",
-        composition: "良い点: " + notes.composition.good + " 悪い点: " + notes.composition.bad + " 改善方法: " + notes.composition.fix,
-        light: "良い点: " + notes.light.good + " 悪い点: " + notes.light.bad + " 改善方法: " + notes.light.fix,
-        color: "良い点: " + notes.color.good + " 悪い点: " + notes.color.bad + " 改善方法: " + notes.color.fix,
-        emotion: "良い点: " + notes.emotion.good + " 悪い点: " + notes.emotion.bad + " 改善方法: " + notes.emotion.fix,
-      };
+    function criticLine(note) {
+      return "良い点: " + note.good + " 悪い点: " + note.bad + " 改善方法: " + note.fix;
+    }
+
+    function osakaLine(name, score, note) {
+      return name + "は" + score + "点や。ええとこは、" + note.good + "。でもな、" + note.bad + "。直すなら、" + note.fix + "。";
+    }
+
+    function loveLine(name, score, note) {
+      return name + "は" + score + "点、天才すぎる♡ " + note.good + "。ここがこの写真の好きなところ。";
     }
 
     if (persona.id === "girlfriend") {
       return {
         seen: seen,
-        overall: "まじチュキ♡ 総合" + total + "点、天才すぎる♡ " + subject + " 構図の置き方も、光の当たり方も、色のまとまりも、この写真だから成立してる。瞬間も被写体の配置も独自性もちゃんと残ってて、同棲して飾りたい♡",
-        composition: "",
-        light: "",
-        color: "",
-        emotion: "",
+        overall: "まじチュキ♡ 総合" + total + "点。項目ごとに、好きなところを本気で褒めるね♡",
+        composition: loveLine("構図", scores.composition, notes.composition),
+        light: loveLine("光", scores.light, notes.light),
+        color: loveLine("色", scores.color, notes.color),
+        emotion: loveLine("感動レベル", scores.emotion, notes.emotion),
+      };
+    }
+
+    if (persona.id === "osaka") {
+      return {
+        seen: seen,
+        overall: "総合" + total + "点やで。項目ごとに言うで。いちばん弱いのは" + weak + "や。",
+        composition: osakaLine("構図", scores.composition, notes.composition),
+        light: osakaLine("光", scores.light, notes.light),
+        color: osakaLine("色", scores.color, notes.color),
+        emotion: osakaLine("感動レベル", scores.emotion, notes.emotion),
       };
     }
 
     return {
       seen: seen,
-      overall: "ちょっと待って。総合" + total + "点で作品として出すん？ " + subject + " 構図は" + scores.composition + "点、光は" + scores.light + "点、色は" + scores.color + "点、感動レベルは" + scores.emotion + "点やで。きれいに写ってるだけではアカンねん。いちばん弱いのは" + weak + "や。決め手がないままやと、見る側は素通りするで。撮り直すなら、まず" + weak + "から立て直さんかい。",
-      composition: "",
-      light: "",
-      color: "",
-      emotion: "",
+      overall: "総合" + total + "点。項目ごとに、良い点と悪い点と改善方法を書く。弱いのは" + weak + "。",
+      composition: criticLine(notes.composition),
+      light: criticLine(notes.light),
+      color: criticLine(notes.color),
+      emotion: criticLine(notes.emotion),
     };
   }
 
