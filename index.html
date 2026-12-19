@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#12110f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="写真講評" />
+  <meta name="description" content="社内写真部向け。AIが写真を見て5項目100点で講評するアプリ。" />
+  <title>写真講評</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css?v=8" />
+  <script src="https://js.puter.com/v2/"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <p class="brand-kicker">PHOTO DEPARTMENT</p>
+        <h1>写真講評</h1>
+        <p>AIが写真を見て、5項目・100点で講評します。</p>
+      </div>
+    </header>
+
+    <section id="screen-home" class="screen active">
+      <div class="hero-card">
+        <h2>写真を渡すと、AIが講評する</h2>
+        <p class="lead">構図、光と露出、技術、色彩と仕上げ、表現と意図をAIが採点し、各項目を講評します。90点以上はギャル、75点以上は関西弁、60点以上はおばちゃん、60点未満はプロの厳しい講評です。</p>
+        <div class="stack">
+          <button class="btn btn-primary btn-block" id="btn-new">写真をAIに講評してもらう</button>
+          <button class="btn btn-ghost btn-block" id="btn-sample">サンプルで試す</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>採点項目</h2>
+        <div id="home-categories"></div>
+      </div>
+    </section>
+
+    <section id="screen-setup" class="screen">
+      <div class="panel">
+        <h2>写真を選ぶ</h2>
+        <p class="lead">カメラで撮るか、アルバムから選んでください。講評のため、写真はAIに送られます。</p>
+        <div class="photo-drop" id="photo-drop">
+          <div id="photo-placeholder">タップして写真を追加</div>
+          <img id="photo-preview" class="hidden" alt="講評する写真" />
+          <input id="photo-input" type="file" accept="image/*" />
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn" id="btn-camera" type="button">カメラ</button>
+          <button class="btn" id="btn-album" type="button">アルバム</button>
+        </div>
+        <button class="btn btn-ghost btn-block" id="btn-setup-sample" type="button" style="margin-top:10px;">サンプル写真を使う</button>
+        <input id="camera-input" class="hidden" type="file" accept="image/*" capture="environment" />
+      </div>
+      <div class="panel">
+        <div class="field">
+          <label for="work-title">作品タイトル</label>
+          <input id="work-title" maxlength="40" placeholder="例: 朝の搬入口" />
+        </div>
+        <div class="field">
+          <label for="photographer">撮影者</label>
+          <input id="photographer" maxlength="30" placeholder="例: 山田" />
+        </div>
+        <div class="field">
+          <label for="genre">ジャンル</label>
+          <select id="genre"></select>
+        </div>
+        <div class="stack">
+          <button class="btn btn-primary btn-block" id="btn-ai-critique">AIに講評してもらう</button>
+          <button class="btn btn-ghost btn-block" id="btn-setup-back">戻る</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-loading" class="screen">
+      <div class="panel loading-panel">
+        <div class="spinner" aria-hidden="true"></div>
+        <h2>AIが写真を見ています</h2>
+        <p class="lead" id="loading-text">まず5項目を採点しています。</p>
+      </div>
+    </section>
+
+    <section id="screen-result" class="screen">
+      <article class="result-card panel" id="result-card"></article>
+      <div class="panel">
+        <h2>共有用カード</h2>
+        <p class="lead">写真と講評を1枚の画像にしています。LINEではこの画像を送ってください。</p>
+        <img id="share-card-preview" class="share-card-preview hidden" alt="共有用の講評カード" />
+      </div>
+      <div class="stack">
+        <button class="btn btn-primary btn-block" id="btn-share">画像カードを共有する</button>
+        <button class="btn btn-block" id="btn-save-image">講評カードを画像保存</button>
+        <button class="btn btn-block" id="btn-copy">講評文をコピー</button>
+        <button class="btn btn-ghost btn-block" id="btn-result-home">ホームへ戻る</button>
+      </div>
+    </section>
+
+    <section id="screen-history" class="screen">
+      <div class="panel">
+        <h2>講評履歴</h2>
+        <p class="lead">この端末に保存されます。</p>
+        <div id="history-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <nav class="nav">
+    <button data-nav="home" class="active">講評</button>
+    <button data-nav="history">履歴</button>
+    <button data-nav="help">使い方</button>
+  </nav>
+  <div class="toast" id="toast"></div>
+
+  <script src="./critique.js?v=8"></script>
+  <script src="./app.js?v=8"></script>
+</body>
+</html>
