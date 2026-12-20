@@ -1,4 +1,4 @@
 {
-  "version": "31",
-  "scoring": "natural-card-comment"
+  "version": "32",
+  "scoring": "scene-specific-card-lead"
 }

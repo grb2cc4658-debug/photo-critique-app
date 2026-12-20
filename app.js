@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "31";
+  const APP_VERSION = "32";
   const CARD_FONT = '"Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif';
   const COMMENT_FONT = '"Zen Kurenaido", "Hiragino Mincho ProN", serif';
 
@@ -655,16 +655,21 @@
 
   function isUsableSubject(subject) {
     const value = String(subject || "");
-    if (value.length < 2) return false;
+    if (value.length < 2 && !/^[海波山月花船空]$/.test(value)) return false;
     if (/主題|写真の内容|この写真|この画像|画面の|雰囲気|構図として/.test(value)) return false;
     if (/[はがをにへとで]$/.test(value)) return false;
+    if (/浮か|映っ|見え|並ん|立っ|写っ|広が|当たる/.test(value)) return false;
+    if (/が|を/.test(value) && /[るうくすつぬふむいたっび]$/.test(value)) return false;
     return true;
   }
 
   function sceneSubject(text) {
     const source = String(text || "");
-    const preferred = ["女の子", "男の子", "少女", "少年", "子ども", "子供", "人物", "女性", "男性", "海", "波", "岩場", "港", "山", "月", "花", "船", "建物", "空"];
-    const found = preferred.filter(function (noun) { return source.indexOf(noun) >= 0; });
+    const preferred = ["女の子", "男の子", "少女", "少年", "子ども", "子供", "人物", "女性", "男性", "海", "波", "岩場", "港", "山", "月", "花", "船", "建物", "ビル", "空"];
+    const found = preferred.filter(function (noun) {
+      if (noun === "空") return /空(?!気)/.test(source);
+      return source.indexOf(noun) >= 0;
+    });
     const person = ["女の子", "男の子", "少女", "少年", "子ども", "子供", "人物", "女性", "男性"].filter(function (noun) {
       return found.indexOf(noun) >= 0;
     })[0];
@@ -696,14 +701,31 @@
   }
 
   function captionMoodLead(text) {
-    if (text.indexOf("夜明け") >= 0) return "夜明けの静けさの中にある、";
-    if (text.indexOf("夕暮") >= 0 || text.indexOf("夕焼") >= 0 || text.indexOf("夕景") >= 0) return "夕暮れの光の中にある、";
-    if (text.indexOf("夜") >= 0) return "夜の空気の中にある、";
-    if (text.indexOf("朝") >= 0) return "朝の光の中にある、";
-    if (text.indexOf("幻想") >= 0) return "幻想的な空気の中にある、";
-    if (text.indexOf("静か") >= 0 || text.indexOf("静けさ") >= 0 || text.indexOf("静寂") >= 0) return "静かな空気の中にある、";
-    if (text.indexOf("寂し") >= 0 || text.indexOf("孤独") >= 0) return "静かな余韻の中にある、";
+    if (text.indexOf("夜明け") >= 0) return "夜明けの光が残る、";
+    if (text.indexOf("夕暮") >= 0 || text.indexOf("夕焼") >= 0 || text.indexOf("夕景") >= 0 || text.indexOf("夕日") >= 0) {
+      return "夕暮れの光の中にある、";
+    }
+    if (text.indexOf("夜景") >= 0 || text.indexOf("夜空") >= 0 || text.indexOf("夜の") >= 0) return "夜の光の中にある、";
+    if (text.indexOf("朝日") >= 0 || text.indexOf("朝の光") >= 0 || text.indexOf("朝焼") >= 0) return "朝の光の中にある、";
     if (text.indexOf("単色") >= 0 || text.indexOf("塗りつぶ") >= 0) return "一面に広がる色の中にある、";
+    return "";
+  }
+
+  function sceneLead(text, subject) {
+    const source = String(text || "");
+    if ((source.indexOf("女の子") >= 0 || source.indexOf("少女") >= 0) && source.indexOf("海") >= 0) {
+      return "広い海を見つめる、";
+    }
+    if (source.indexOf("海") >= 0 && (source.indexOf("岩場") >= 0 || source.indexOf("岩") >= 0)) {
+      return "青い海と岩場の前に、";
+    }
+    if (source.indexOf("海") >= 0) return "広がる海の前に、";
+    if (source.indexOf("山") >= 0 && source.indexOf("月") >= 0) return "山の稜線と月の下に、";
+    if (source.indexOf("港") >= 0) return "港の景色の中に、";
+    if (source.indexOf("花") >= 0) return "花の色が残る、";
+    if (source.indexOf("建物") >= 0 || source.indexOf("ビル") >= 0) return "建物の線が残る、";
+    if (source.indexOf("山") >= 0) return "山並みの向こうに、";
+    if (source.indexOf("長方形") >= 0 || source.indexOf("色面") >= 0) return "色面が並ぶ画面の中に、";
     return "";
   }
 
@@ -711,13 +733,15 @@
     const text = String((result && result.seen) || "");
     const subject = captionSubject(text);
     const moodLead = captionMoodLead(text);
-    const line1 = moodLead || (subject ? subject + "が目に残る、" : "画面に残る空気の中にある、");
+    const lead = sceneLead(text, subject);
+    const subjectLead = subject ? clipCommentPhrase(subject, 12) + "が目に残る、" : "";
+    const line1 = lead || moodLead || subjectLead || "画面に残る光の中にある、";
     const phrase = subject ? clipCommentPhrase(subject, 14) : "";
     const line2 = phrase && isUsableSubject(phrase)
       ? phrase + "が心に残る一枚です。"
       : "この写真の空気が心に残る一枚です。";
-    if (line1.replace(/、$/, "") === subject) {
-      return [subject + "が目に残る、", line2];
+    if (line1.replace(/、$/, "").replace(/が目に残る$/, "") === phrase) {
+      return [moodLead || (phrase ? phrase + "の前に、" : "画面に残る光の中にある、"), line2];
     }
     return [line1, line2];
   }
