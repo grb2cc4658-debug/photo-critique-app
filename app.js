@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "32";
+  const APP_VERSION = "33";
   const CARD_FONT = '"Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif';
   const COMMENT_FONT = '"Zen Kurenaido", "Hiragino Mincho ProN", serif';
 
@@ -668,14 +668,19 @@
     const preferred = ["女の子", "男の子", "少女", "少年", "子ども", "子供", "人物", "女性", "男性", "海", "波", "岩場", "港", "山", "月", "花", "船", "建物", "ビル", "空"];
     const found = preferred.filter(function (noun) {
       if (noun === "空") return /空(?!気)/.test(source);
+      if (noun === "波") return /波頭|波が|波の|白い波/.test(source);
       return source.indexOf(noun) >= 0;
     });
     const person = ["女の子", "男の子", "少女", "少年", "子ども", "子供", "人物", "女性", "男性"].filter(function (noun) {
       return found.indexOf(noun) >= 0;
     })[0];
+    if (found.indexOf("ビル") >= 0 && found.indexOf("建物") >= 0) {
+      found.splice(found.indexOf("建物"), 1);
+    }
     if (person && found.indexOf("海") >= 0) return "海辺の" + person;
     if (found.indexOf("岩場") >= 0 && found.indexOf("海") >= 0) return "海と岩場";
     if (person && found.length >= 2) return found[1] === person ? found[0] + "の" + person : person + "と" + found[1];
+    if (found.indexOf("夜景") < 0 && source.indexOf("夜景") >= 0 && found.indexOf("ビル") >= 0) return "夜景のビル";
     if (found.length >= 2) return found[0] + "と" + found[1];
     if (found.length === 1) return found[0];
     return "";
@@ -696,53 +701,178 @@
       .replace(/^[、\s]+|[、\s]+$/g, "");
     subject = clipCommentPhrase(subject, 16);
     const scene = sceneSubject(text);
-    if (isUsableSubject(subject) && !looksLikeSceneClause(subject)) return subject;
+    if (isUsableSubject(subject) && !looksLikeSceneClause(subject) && subject.indexOf("に") < 0) return subject;
     return scene || (isUsableSubject(subject) ? subject : "");
   }
 
-  function captionMoodLead(text) {
-    if (text.indexOf("夜明け") >= 0) return "夜明けの光が残る、";
-    if (text.indexOf("夕暮") >= 0 || text.indexOf("夕焼") >= 0 || text.indexOf("夕景") >= 0 || text.indexOf("夕日") >= 0) {
-      return "夕暮れの光の中にある、";
+  function commentSeed(text) {
+    let hash = 2166136261;
+    const source = String(text || "");
+    for (let i = 0; i < source.length; i += 1) {
+      hash ^= source.charCodeAt(i);
+      hash = Math.imul(hash, 16777619) >>> 0;
     }
-    if (text.indexOf("夜景") >= 0 || text.indexOf("夜空") >= 0 || text.indexOf("夜の") >= 0) return "夜の光の中にある、";
-    if (text.indexOf("朝日") >= 0 || text.indexOf("朝の光") >= 0 || text.indexOf("朝焼") >= 0) return "朝の光の中にある、";
-    if (text.indexOf("単色") >= 0 || text.indexOf("塗りつぶ") >= 0) return "一面に広がる色の中にある、";
-    return "";
+    return hash >>> 0;
   }
 
-  function sceneLead(text, subject) {
+  function uniquePush(list, value) {
+    const text = String(value || "").replace(/[、。\s]+$/g, "");
+    if (text.length < 2) return;
+    if (list.indexOf(text) < 0) list.push(text);
+  }
+
+  function strongestCategory(scores) {
+    const entries = [
+      ["composition", Number(scores && scores.composition) || 0],
+      ["light", Number(scores && scores.light) || 0],
+      ["color", Number(scores && scores.color) || 0],
+      ["emotion", Number(scores && scores.emotion) || 0],
+    ];
+    entries.sort(function (a, b) { return b[1] - a[1]; });
+    return entries[0][0];
+  }
+
+  function extractCommentDetails(text, subject) {
     const source = String(text || "");
-    if ((source.indexOf("女の子") >= 0 || source.indexOf("少女") >= 0) && source.indexOf("海") >= 0) {
-      return "広い海を見つめる、";
-    }
-    if (source.indexOf("海") >= 0 && (source.indexOf("岩場") >= 0 || source.indexOf("岩") >= 0)) {
-      return "青い海と岩場の前に、";
-    }
-    if (source.indexOf("海") >= 0) return "広がる海の前に、";
-    if (source.indexOf("山") >= 0 && source.indexOf("月") >= 0) return "山の稜線と月の下に、";
-    if (source.indexOf("港") >= 0) return "港の景色の中に、";
-    if (source.indexOf("花") >= 0) return "花の色が残る、";
-    if (source.indexOf("建物") >= 0 || source.indexOf("ビル") >= 0) return "建物の線が残る、";
-    if (source.indexOf("山") >= 0) return "山並みの向こうに、";
-    if (source.indexOf("長方形") >= 0 || source.indexOf("色面") >= 0) return "色面が並ぶ画面の中に、";
-    return "";
+    const details = {
+      subject: subject || "",
+      place: "",
+      light: "",
+      color: "",
+      moment: "",
+      contrast: "",
+      form: "",
+      flatColor: /階調の変化もなく|一様な|同じ色で均一|単色で塗りつぶ/.test(source),
+    };
+
+    const placeUnclear = /中央も四隅も区別がなく|区別がなく/.test(source);
+    if (!placeUnclear && /右端に|右端の|画面の右端/.test(source)) details.place = "右端";
+    else if (!placeUnclear && /右上に|右上の|画面の右上|月は画面の右上/.test(source)) details.place = "右上";
+    else if (!placeUnclear && /左上に|左上の|画面の左上/.test(source)) details.place = "左上";
+    else if (!placeUnclear && /左端に|左端の|画面の左端/.test(source)) details.place = "左端";
+    else if (!placeUnclear && /中央に|中央の|ほぼ中央/.test(source)) details.place = "中央";
+
+    const lightUnclear = /光の方向は明確ではな|光の方向は明確には描かれず|光の方向や質は明確には描かれておらず|光の方向や質、立体感、ハイライトとシャドウはまったく存在しません/.test(source);
+    const hasGradient = /グラデーション/.test(source) && !/グラデーションもない|グラデーションはな/.test(source);
+    if (!lightUnclear && /右上/.test(source) && /光|照ら/.test(source)) details.light = "右上からの光";
+    else if (!lightUnclear && /左上/.test(source) && /光/.test(source)) details.light = "左上からの光";
+    else if (/逆光/.test(source)) details.light = "逆光の影";
+    else if (!lightUnclear && /夕暮|夕焼|夕日|夕景/.test(source)) details.light = "夕暮れの光";
+    else if (!lightUnclear && /夜明け|薄明/.test(source)) details.light = "薄明の光";
+    else if (/朝日|朝焼|朝の光/.test(source)) details.light = "朝の光";
+    else if (!lightUnclear && /柔らか/.test(source) && /光/.test(source)) details.light = "柔らかい光";
+    else if (hasGradient && /空/.test(source)) details.light = "空のグラデーション";
+
+    if (/青緑/.test(source)) details.color = source.indexOf("海") >= 0 ? "青緑の海" : "青緑の色";
+    else if (/青灰/.test(source) && /ベージュ/.test(source)) details.color = "青灰からベージュの空";
+    else if (/青灰/.test(source)) details.color = "青灰の空";
+    else if (/濃紺|紺色|深い青|濃い青|青みがかった紺/.test(source)) details.color = "深い青";
+    else if (/暗緑/.test(source) && /ベージュ/.test(source)) details.color = "暗緑とベージュ";
+    else if (/暗緑/.test(source)) details.color = "暗緑の色面";
+    else if (/青/.test(source) && /ベージュ/.test(source)) details.color = "青とベージュ";
+    else if (/黄土/.test(source)) details.color = "黄土色の空";
+    else if (/赤い花|赤い/.test(source) && /花/.test(source)) details.color = "赤い花の色";
+    else if (/白黒|モノクロ|モノトーン/.test(source)) details.color = "白黒の階調";
+    else if (/低彩度/.test(source)) details.color = "抑えた彩度";
+    else if (hasGradient) details.color = "色のグラデーション";
+
+    if (/白い波頭|波が砕ける|砕ける瞬間/.test(source)) details.moment = "砕ける波";
+    else if (/海を見て|海を見つ/.test(source)) details.moment = "海を見つめる姿";
+    else if (/月が浮か|円形の月|丸い月|月は画面の右上|浮かぶ丸い月/.test(source)) details.moment = "浮かぶ月";
+    else if (/シルエット/.test(source)) details.moment = /港/.test(source) ? "港のシルエット" : "シルエット";
+    else if (/クレーン/.test(source)) details.moment = "並ぶクレーン";
+    else if (/水面/.test(source) && /映/.test(source)) details.moment = "水面の反射";
+
+    if (/小さな/.test(source) && /海/.test(source) && /女の子|少女|人物|人影/.test(source)) {
+      details.contrast = "広い海と小さな人物";
+    } else if (/大きな空/.test(source) && /港|小さ/.test(source)) {
+      details.contrast = "大きな空と小さな港";
+    } else if (/スケール/.test(source)) details.contrast = "スケールの対比";
+    else if (/色面の対比|三つの色面|三色/.test(source)) details.contrast = "色面の対比";
+    else if (/幾何学/.test(source)) details.contrast = "幾何学的な形";
+    else if (/山/.test(source) && /月/.test(source)) details.contrast = "稜線と月の配置";
+
+    if (/長方形/.test(source)) details.form = "長方形";
+    else if (/三角形/.test(source)) details.form = "三角形の山";
+    else if (/水平線|水平な境界/.test(source)) details.form = "水平線";
+    else if (/防波堤/.test(source)) details.form = "防波堤";
+    else if (/岩場/.test(source)) details.form = "岩場";
+
+    return details;
+  }
+
+  function finishLead(text) {
+    let line = String(text || "").replace(/[、。\s]+$/g, "");
+    if (line.length > 20) line = clipCommentPhrase(line, 20);
+    return line + "、";
+  }
+
+  function finishClose(text) {
+    let line = String(text || "").replace(/[、。\s]+$/g, "");
+    if (line.length > 26) line = clipCommentPhrase(line, 26);
+    return line + "。";
   }
 
   function cardCommentLines(result) {
     const text = String((result && result.seen) || "");
     const subject = captionSubject(text);
-    const moodLead = captionMoodLead(text);
-    const lead = sceneLead(text, subject);
-    const subjectLead = subject ? clipCommentPhrase(subject, 12) + "が目に残る、" : "";
-    const line1 = lead || moodLead || subjectLead || "画面に残る光の中にある、";
-    const phrase = subject ? clipCommentPhrase(subject, 14) : "";
-    const line2 = phrase && isUsableSubject(phrase)
-      ? phrase + "が心に残る一枚です。"
-      : "この写真の空気が心に残る一枚です。";
-    if (line1.replace(/、$/, "").replace(/が目に残る$/, "") === phrase) {
-      return [moodLead || (phrase ? phrase + "の前に、" : "画面に残る光の中にある、"), line2];
+    const details = extractCommentDetails(text, subject);
+    const scores = (result && result.scores) || {};
+    const strongest = strongestCategory(scores);
+    const seed = commentSeed(text + "|" + String((result && result.total) || "") + "|" + strongest);
+    const shortSubject = subject ? clipCommentPhrase(subject, 10) : "";
+    const line1s = [];
+    const line2s = [];
+
+    if (details.place && shortSubject) uniquePush(line1s, details.place + "の" + shortSubject);
+    if (details.contrast) uniquePush(line1s, details.contrast);
+    if (details.light) uniquePush(line1s, details.light + "の中に");
+    if (details.color && !details.flatColor) uniquePush(line1s, details.color + "が広がる");
+    if (details.flatColor && details.color) uniquePush(line1s, "画面を満たす" + details.color);
+    if (details.moment === "水面の反射") uniquePush(line1s, "水面に映る" + (shortSubject || "夜景"));
+    else if (details.moment) uniquePush(line1s, details.moment + "の前に");
+    if (details.form && details.place) uniquePush(line1s, details.place + "に立つ" + details.form);
+    if (shortSubject) uniquePush(line1s, shortSubject + "が目に残る");
+
+    if (strongest === "composition") {
+      if (details.contrast) uniquePush(line2s, details.contrast + "が画面に残ります");
+      if (details.place && shortSubject) uniquePush(line2s, details.place + "の" + shortSubject + "が視線を止めています");
+      if (details.form && !details.flatColor) uniquePush(line2s, details.form + "の置き方が印象を決めています");
+    } else if (strongest === "light") {
+      if (details.light && shortSubject) uniquePush(line2s, details.light + "が" + shortSubject + "を照らしています");
+      if (details.light) uniquePush(line2s, details.light + "が画面の空気を作っています");
+      if (details.color) uniquePush(line2s, details.color + "の明るさが目に残ります");
+    } else if (strongest === "color") {
+      if (details.flatColor && details.color) uniquePush(line2s, details.color + "一色の画面が残ります");
+      if (details.color && !details.flatColor) uniquePush(line2s, details.color + "が印象を決めています");
+      if (details.contrast) uniquePush(line2s, details.contrast + "が色の芯になっています");
+    } else {
+      if (details.moment) uniquePush(line2s, details.moment + "がこの写真の芯です");
+      if (details.contrast) uniquePush(line2s, details.contrast + "が目に残ります");
+      if (shortSubject) uniquePush(line2s, shortSubject + "の佇まいが残ります");
     }
+
+    if (details.contrast) uniquePush(line2s, details.contrast + "が画面に残ります");
+    if (details.light) uniquePush(line2s, details.light + "が目に残ります");
+    if (details.color && details.flatColor) uniquePush(line2s, details.color + "一色の画面が残ります");
+    if (details.color && !details.flatColor) uniquePush(line2s, details.color + "が印象を決めています");
+    if (details.moment) uniquePush(line2s, details.moment + "がこの写真の芯です");
+    if (details.place && shortSubject) uniquePush(line2s, details.place + "の配置が視線を止めています");
+    if (shortSubject && !details.flatColor) uniquePush(line2s, shortSubject + "の佇まいが目に残ります");
+    if (shortSubject) uniquePush(line2s, shortSubject + "が画面に残る一枚です");
+
+    const line1Raw = line1s.length ? line1s[seed % line1s.length] : (shortSubject || "画面に残る光");
+    const line1 = finishLead(line1Raw);
+    const specific = line2s.filter(function (line) {
+      if (line.indexOf(line1Raw) >= 0) return false;
+      const keys = [details.light, details.color, details.contrast, details.moment, shortSubject].filter(Boolean);
+      return !keys.some(function (key) {
+        return key.length >= 4 && line1Raw.indexOf(key) >= 0 && line.indexOf(key) >= 0;
+      });
+    });
+    const pool = specific.length ? specific : line2s;
+    const preferred = pool.slice(0, Math.min(3, pool.length));
+    const line2 = finishClose(preferred.length ? preferred[(seed >>> 3) % preferred.length] : "画面に残る光と色が印象を決めています");
     return [line1, line2];
   }
 
