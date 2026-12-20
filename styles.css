@@ -149,6 +149,51 @@ img { max-width: 100%; display: block; }
   cursor: pointer;
 }
 
+.shot-info, .compare-banner, .compare-box {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #141310;
+  border: 1px solid var(--line);
+}
+
+.shot-info h3, .compare-box h3, .compare-banner strong {
+  margin: 0 0 8px;
+  color: var(--brass);
+  font-size: 15px;
+}
+
+.shot-info p, .compare-banner p, .compare-total {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.compare-photos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.compare-photos img {
+  width: 100%;
+  height: 110px;
+  object-fit: contain;
+  background: #0d0c0b;
+  border-radius: 10px;
+}
+
+.compare-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
 .score-total {
   position: sticky;
   top: calc(8px + var(--safe-top));

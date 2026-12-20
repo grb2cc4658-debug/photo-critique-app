@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Yomogi&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=27" />
+  <link rel="stylesheet" href="./styles.css?v=28" />
 </head>
 <body>
   <div class="app">
@@ -57,6 +57,8 @@
         </div>
         <button class="btn btn-ghost btn-block" id="btn-setup-sample" type="button" style="margin-top:10px;">サンプル写真を使う</button>
         <input id="camera-input" class="hidden" type="file" accept="image/*" capture="environment" />
+        <div id="compare-banner" class="compare-banner hidden"></div>
+        <div id="shot-info" class="shot-info hidden"></div>
       </div>
       <div class="panel">
         <div class="field">
@@ -95,6 +97,7 @@
       </div>
       <div class="stack">
         <button class="btn btn-primary btn-block" id="btn-share">画像カードを共有する</button>
+        <button class="btn btn-block" id="btn-retake">撮り直して比較</button>
         <button class="btn btn-block" id="btn-save-image">講評カードを画像保存</button>
         <button class="btn btn-block" id="btn-copy">講評文をコピー</button>
         <button class="btn btn-ghost btn-block" id="btn-result-home">ホームへ戻る</button>
@@ -117,8 +120,9 @@
   </nav>
   <div class="toast" id="toast"></div>
 
-  <script src="./critique.js?v=27"></script>
-  <script src="./analyzer.js?v=27"></script>
-  <script src="./app.js?v=27"></script>
+  <script src="./exif.js?v=28"></script>
+  <script src="./critique.js?v=28"></script>
+  <script src="./analyzer.js?v=28"></script>
+  <script src="./app.js?v=28"></script>
 </body>
 </html>

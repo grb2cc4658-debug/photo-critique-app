@@ -1,4 +1,4 @@
 {
-  "version": "27",
-  "scoring": "title-no-photo-no-life"
+  "version": "28",
+  "scoring": "exif-and-retake-compare"
 }

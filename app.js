@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "27";
+  const APP_VERSION = "28";
   const CARD_FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif';
   const COMMENT_FONT = '"Yomogi", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif';
 
@@ -10,6 +10,8 @@
     title: "",
     photographer: "",
     genre: "other",
+    shotInfo: null,
+    compareBase: null,
     currentResult: null,
     busy: false,
   };
@@ -36,6 +38,8 @@
     toast: document.getElementById("toast"),
     homeCategories: document.getElementById("home-categories"),
     loadingText: document.getElementById("loading-text"),
+    shotInfo: document.getElementById("shot-info"),
+    compareBanner: document.getElementById("compare-banner"),
   };
 
   function showScreen(name) {
@@ -100,6 +104,52 @@
     els.photoPlaceholder.classList.add("hidden");
   }
 
+  function renderShotInfo(target, info, emptyText) {
+    if (!target) return;
+    const lines = window.PhotoExif ? window.PhotoExif.formatShotLines(info) : [];
+    if (!lines.length) {
+      target.innerHTML = emptyText ? '<p class="lead">' + emptyText + "</p>" : "";
+      target.classList.toggle("hidden", !emptyText);
+      return;
+    }
+    target.classList.remove("hidden");
+    target.innerHTML = "<h3>撮影情報</h3>" + lines.map(function (line) {
+      return "<p>" + line + "</p>";
+    }).join("");
+  }
+
+  function renderCompareBanner() {
+    if (!els.compareBanner) return;
+    if (!state.compareBase) {
+      els.compareBanner.classList.add("hidden");
+      els.compareBanner.innerHTML = "";
+      return;
+    }
+    els.compareBanner.classList.remove("hidden");
+    els.compareBanner.innerHTML = "<strong>撮り直し比較</strong><p>前回 " + state.compareBase.total + "点の作品と比べます。新しい写真を選んで講評してください。</p>";
+  }
+
+  function comparisonHtml(previous, result, resultPhoto) {
+    if (!previous || !result) return "";
+    const delta = result.total - previous.total;
+    const deltaText = (delta > 0 ? "+" : "") + delta;
+    const rows = result.categories.map(function (category) {
+      const before = (previous.categories || []).find(function (item) { return item.id === category.id; });
+      const oldScore = before ? before.score : "-";
+      const diff = before ? category.score - before.score : 0;
+      const diffText = before ? ((diff > 0 ? "+" : "") + diff) : "";
+      return "<div class=\"compare-row\"><span>" + category.name + "</span><span>" + oldScore + " → " + category.score + "</span><span>" + diffText + "</span></div>";
+    }).join("");
+    return (
+      '<div class="compare-box">' +
+        "<h3>撮り直し比較</h3>" +
+        '<p class="compare-total">前回 ' + previous.total + "点 → 今回 " + result.total + "点（" + deltaText + "）</p>" +
+        (previous.photoDataUrl ? '<div class="compare-photos"><img src="' + previous.photoDataUrl + '" alt="前回の写真" /><img src="' + (resultPhoto || "") + '" alt="今回の写真" /></div>' : "") +
+        rows +
+      "</div>"
+    );
+  }
+
   function createSamplePhoto() {
     const canvas = document.createElement("canvas");
     canvas.width = 1200;
@@ -159,8 +209,10 @@
       meta.title ? "作品: " + meta.title : "",
       meta.photographer ? "撮影者: " + meta.photographer : "",
       "総合得点: " + result.total + " / 100点",
+    ].concat(window.PhotoExif ? window.PhotoExif.formatShotLines(meta.shotInfo) : []).concat([
+      meta.previous ? "撮り直し比較: 前回 " + meta.previous.total + "点 → 今回 " + result.total + "点" : "",
       "",
-    ].concat(result.categories.map(function (category) {
+    ]).concat(result.categories.map(function (category) {
       return category.name + "：" + category.score + "/25" + (category.comment ? "\n" + category.comment : "");
     })).concat([""]).concat(result.paragraphs);
     return lines.filter(Boolean).join("\n");
@@ -181,17 +233,20 @@
       "<h2>" + result.total + "点 / 100</h2>" +
       '<p class="lead">AI写真採点結果</p>' +
       '<p class="lead">' + (meta.title || "無題") + (meta.photographer ? " ／ 撮影 " + meta.photographer : "") + "</p>" +
+      comparisonHtml(meta.previous, result, meta.photoDataUrl) +
+      '<div class="shot-info" id="result-shot-info"></div>' +
       (result.seen ? '<p class="lead">写真の内容: ' + result.seen + "</p>" : "") +
       '<div class="bars">' + bars + "</div>" +
       '<div class="critique">' + result.paragraphs.map(function (paragraph) { return "<p>" + paragraph + "</p>"; }).join("") + "</div>" +
       reviews;
+    renderShotInfo(document.getElementById("result-shot-info"), meta.shotInfo, "この写真にはカメラ、レンズ、絞り、シャッタースピード、撮影地の情報が残っていません。");
     prepareShareCard();
   }
 
   function persistResult(result, meta) {
     const history = loadHistory();
     history.unshift({
-      id: String(Date.now()),
+      id: meta.id || String(Date.now()),
       createdAt: new Date().toISOString(),
       title: meta.title,
       photographer: meta.photographer,
@@ -199,6 +254,8 @@
       total: result.total,
       persona: result.persona.role + "・" + result.persona.name,
       photoDataUrl: meta.photoDataUrl,
+      shotInfo: meta.shotInfo || null,
+      previous: meta.previous || null,
       result: result,
     });
     saveHistory(history);
@@ -243,6 +300,8 @@
       '<p class="lead">写真を選ぶと、構図・光・色・感動レベルを各25点で採点し、講評します。AIサイトへの登録は不要です。</p>' +
       '<div class="category-review"><strong>口調の変化</strong><p>80点未満は大阪弁の厳しい講評、80点台は辛口の写真評論、90点以上は本気のベタ褒めです。</p></div>' +
       '<div class="category-review"><strong>写真の扱い</strong><p>講評のため、選んだ写真は画像認識サービスへ送られます。会員登録は不要です。</p></div>' +
+      '<div class="category-review"><strong>撮影情報</strong><p>写真に残っているカメラ、レンズ、絞り、シャッタースピード、撮影地を読み取って表示します。位置情報は共有カードには載せません。</p></div>' +
+      '<div class="category-review"><strong>撮り直し比較</strong><p>講評のあと「撮り直して比較」を押すと、前回と今回の点数差を見られます。</p></div>' +
       '<div class="category-review"><strong>共有</strong><p>「画像カードを共有する」を押すと、元写真と採点結果と講評が入った1枚画像を送れます。</p></div>' +
       "</div>";
     document.querySelector(".app").appendChild(section);
@@ -253,19 +312,50 @@
     if (!file) return;
     try {
       setPhoto(await compressImage(file));
+      renderShotInfo(els.shotInfo, null, "撮影情報を読んでいます。");
+      state.shotInfo = window.PhotoExif ? await window.PhotoExif.readShotInfo(file) : null;
+      renderShotInfo(els.shotInfo, state.shotInfo, "この写真にはカメラ、レンズ、絞り、シャッタースピード、撮影地の情報が残っていません。");
     } catch (error) {
       toast("写真を読み込めませんでした");
     }
   }
 
   function startNew() {
+    state.compareBase = null;
+    renderCompareBanner();
+    showScreen("setup");
+  }
+
+  function startRetake() {
+    if (!state.currentResult) return;
+    const current = state.currentResult;
+    state.compareBase = {
+      id: current.meta.id || "",
+      title: current.meta.title || "",
+      total: current.result.total,
+      photoDataUrl: current.meta.photoDataUrl,
+      categories: current.result.categories.map(function (category) {
+        return { id: category.id, name: category.name, score: category.score };
+      }),
+    };
+    state.photoDataUrl = "";
+    state.shotInfo = null;
+    els.photoPreview.src = "";
+    els.photoPreview.classList.add("hidden");
+    els.photoPlaceholder.classList.remove("hidden");
+    els.photoInput.value = "";
+    els.cameraInput.value = "";
+    renderShotInfo(els.shotInfo, null, "");
+    renderCompareBanner();
     showScreen("setup");
   }
 
   function loadSample() {
+    state.shotInfo = null;
     setPhoto(createSamplePhoto());
     els.workTitle.value = "サンプル風景";
     els.genre.value = "landscape";
+    renderShotInfo(els.shotInfo, null, "サンプル写真には撮影情報がありません。");
   }
 
   async function runAiCritique() {
@@ -280,16 +370,20 @@
     els.loadingText.textContent = "作品として、構図、光、色、感動レベルを見ています。";
     try {
       const meta = {
+        id: String(Date.now()),
         title: state.title,
         photographer: state.photographer,
         genre: state.genre,
         genreName: genreName(state.genre),
         photoDataUrl: state.photoDataUrl,
+        shotInfo: state.shotInfo,
+        previous: state.compareBase,
       };
       const result = await window.PhotoAnalyzer.critiquePhoto(state.photoDataUrl, meta);
       els.loadingText.textContent = "点数帯に合わせて講評をまとめています。";
       renderResult(result, meta);
       persistResult(result, meta);
+      state.compareBase = null;
       showScreen("result");
     } catch (error) {
       showScreen("setup");
@@ -1037,6 +1131,7 @@
     document.getElementById("btn-share").addEventListener("click", shareResult);
     document.getElementById("btn-copy").addEventListener("click", copyResult);
     document.getElementById("btn-save-image").addEventListener("click", saveResultImage);
+    document.getElementById("btn-retake").addEventListener("click", startRetake);
     document.getElementById("btn-result-home").addEventListener("click", function () { showScreen("home"); });
     els.historyList.addEventListener("click", function (event) {
       const item = event.target.closest("[data-history-id]");
