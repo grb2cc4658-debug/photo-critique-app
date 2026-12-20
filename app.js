@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "30";
+  const APP_VERSION = "31";
   const CARD_FONT = '"Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif';
   const COMMENT_FONT = '"Zen Kurenaido", "Hiragino Mincho ProN", serif';
 
@@ -624,20 +624,75 @@
     return (idx >= 4 ? cut.slice(0, idx) : cut).replace(/[とのや、]$/g, "");
   }
 
+  function stripCaptionLead(text) {
+    let source = String(text || "").trim();
+    const patterns = [
+      /^写真の内容[:：]\s*/,
+      /^この写真の主題は[:：、]?\s*/,
+      /^この画像の主題は[:：、]?\s*/,
+      /^画面の主題は[:：、]?\s*/,
+      /^写真の主題は[:：、]?\s*/,
+      /^主題は[:：、]?\s*/,
+      /^主題[:：]\s*/,
+      /^この写真は、?/,
+      /^この画像は、?/,
+      /^画面には、?/,
+      /^画面は、?/,
+    ];
+    let changed = true;
+    while (changed) {
+      changed = false;
+      patterns.forEach(function (pattern) {
+        const next = source.replace(pattern, "");
+        if (next !== source) {
+          source = next.trim();
+          changed = true;
+        }
+      });
+    }
+    return source;
+  }
+
+  function isUsableSubject(subject) {
+    const value = String(subject || "");
+    if (value.length < 2) return false;
+    if (/主題|写真の内容|この写真|この画像|画面の|雰囲気|構図として/.test(value)) return false;
+    if (/[はがをにへとで]$/.test(value)) return false;
+    return true;
+  }
+
+  function sceneSubject(text) {
+    const source = String(text || "");
+    const preferred = ["女の子", "男の子", "少女", "少年", "子ども", "子供", "人物", "女性", "男性", "海", "波", "岩場", "港", "山", "月", "花", "船", "建物", "空"];
+    const found = preferred.filter(function (noun) { return source.indexOf(noun) >= 0; });
+    const person = ["女の子", "男の子", "少女", "少年", "子ども", "子供", "人物", "女性", "男性"].filter(function (noun) {
+      return found.indexOf(noun) >= 0;
+    })[0];
+    if (person && found.indexOf("海") >= 0) return "海辺の" + person;
+    if (found.indexOf("岩場") >= 0 && found.indexOf("海") >= 0) return "海と岩場";
+    if (person && found.length >= 2) return found[1] === person ? found[0] + "の" + person : person + "と" + found[1];
+    if (found.length >= 2) return found[0] + "と" + found[1];
+    if (found.length === 1) return found[0];
+    return "";
+  }
+
+  function looksLikeSceneClause(subject) {
+    return /を|が占め|広が|立って|写って|占め/.test(String(subject || ""));
+  }
+
   function captionSubject(text) {
-    const first = String(text || "").split(/[。！？]/)[0] || "";
-    let subject = first
-      .replace(/^この画像は、?/, "")
-      .replace(/^画面の主題は、?/, "")
-      .replace(/^主題は、?/, "")
-      .replace(/^写真の内容[:：]\s*/, "");
-    subject = subject.split(/で、|です|であり|で塗り/)[0] || subject;
+    const first = stripCaptionLead(String(text || "").split(/[。！？]/)[0] || "");
+    let subject = first.split(/で、|です|であり|で塗り/)[0] || first;
     subject = subject
       .replace(/を描いた.*$/, "")
       .replace(/が描かれて.*$/, "")
+      .replace(/が写って.*$/, "")
       .replace(/中央に垂直に立つ/, "")
       .replace(/^[、\s]+|[、\s]+$/g, "");
-    return clipCommentPhrase(subject, 14);
+    subject = clipCommentPhrase(subject, 16);
+    const scene = sceneSubject(text);
+    if (isUsableSubject(subject) && !looksLikeSceneClause(subject)) return subject;
+    return scene || (isUsableSubject(subject) ? subject : "");
   }
 
   function captionMoodLead(text) {
@@ -657,8 +712,9 @@
     const subject = captionSubject(text);
     const moodLead = captionMoodLead(text);
     const line1 = moodLead || (subject ? subject + "が目に残る、" : "画面に残る空気の中にある、");
-    const line2 = subject
-      ? clipCommentPhrase(subject, 12) + "が心に残る一枚です。"
+    const phrase = subject ? clipCommentPhrase(subject, 14) : "";
+    const line2 = phrase && isUsableSubject(phrase)
+      ? phrase + "が心に残る一枚です。"
       : "この写真の空気が心に残る一枚です。";
     if (line1.replace(/、$/, "") === subject) {
       return [subject + "が目に残る、", line2];
