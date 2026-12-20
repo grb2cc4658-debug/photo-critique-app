@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "34";
+  const APP_VERSION = "35";
   const CARD_FONT = '"Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif';
   const COMMENT_FONT = '"Zen Kurenaido", "Hiragino Mincho ProN", serif';
 
@@ -64,14 +64,45 @@
 
   function loadHistory() {
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      const items = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      return Array.isArray(items) ? items : [];
     } catch (error) {
       return [];
     }
   }
 
+  function writeHistory(items) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  }
+
+  function slimHistoryItem(item) {
+    const previous = item && item.previous
+      ? Object.assign({}, item.previous, { photoDataUrl: "" })
+      : null;
+    return Object.assign({}, item, {
+      photoDataUrl: "",
+      previous: previous,
+    });
+  }
+
   function saveHistory(items) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, 40)));
+    let next = (Array.isArray(items) ? items : []).slice(0, 40);
+    while (next.length) {
+      try {
+        writeHistory(next);
+        return true;
+      } catch (error) {
+        if (next.length === 1) break;
+        next = next.slice(0, next.length - 1);
+      }
+    }
+    if (next.length === 1) {
+      try {
+        writeHistory([slimHistoryItem(next[0])]);
+        return true;
+      } catch (error) {}
+    }
+    return false;
   }
 
   function compressImage(file) {
@@ -244,21 +275,23 @@
   }
 
   function persistResult(result, meta) {
-    const history = loadHistory();
-    history.unshift({
-      id: meta.id || String(Date.now()),
-      createdAt: new Date().toISOString(),
-      title: meta.title,
-      photographer: meta.photographer,
-      genre: meta.genre,
-      total: result.total,
-      persona: result.persona.role + "・" + result.persona.name,
-      photoDataUrl: meta.photoDataUrl,
-      shotInfo: meta.shotInfo || null,
-      previous: meta.previous || null,
-      result: result,
-    });
-    saveHistory(history);
+    try {
+      const history = loadHistory();
+      history.unshift({
+        id: meta.id || String(Date.now()),
+        createdAt: new Date().toISOString(),
+        title: meta.title,
+        photographer: meta.photographer,
+        genre: meta.genre,
+        total: result.total,
+        persona: result.persona.role + "・" + result.persona.name,
+        photoDataUrl: meta.photoDataUrl,
+        shotInfo: meta.shotInfo || null,
+        previous: meta.previous || null,
+        result: result,
+      });
+      saveHistory(history);
+    } catch (error) {}
   }
 
   function renderHistory() {
@@ -366,6 +399,7 @@
     }
     collectSetup();
     state.busy = true;
+    state.currentResult = null;
     showScreen("loading");
     els.loadingText.textContent = "作品として、構図、光、色、感動レベルを見ています。";
     try {
@@ -386,8 +420,12 @@
       state.compareBase = null;
       showScreen("result");
     } catch (error) {
-      showScreen("setup");
-      toast(error && error.message ? error.message : "講評に失敗しました");
+      if (state.currentResult && state.currentResult.result) {
+        showScreen("result");
+      } else {
+        showScreen("setup");
+        toast(error && error.message ? error.message : "講評に失敗しました");
+      }
     } finally {
       state.busy = false;
     }

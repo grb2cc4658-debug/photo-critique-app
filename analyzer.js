@@ -166,8 +166,16 @@
     );
     if (!response.ok) throw new Error("写真の内容を読み取れませんでした");
     const text = String(await response.text() || "").trim();
-    if (!text) throw new Error("写真の内容を読み取れませんでした");
+    if (!isUsableCaption(text)) throw new Error("写真の内容を読み取れませんでした");
     return text;
+  }
+
+  function isUsableCaption(text) {
+    const value = String(text || "").trim();
+    if (value.length < 8) return false;
+    if (/<[a-z][\s\S]*>/i.test(value)) return false;
+    if (/too many images|ask again in a few seconds|rate limit|try again later/i.test(value)) return false;
+    return /[ぁ-んァ-ン一-龯]/.test(value);
   }
 
   function describeScene(stats, meta, caption) {
