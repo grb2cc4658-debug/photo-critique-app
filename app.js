@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "36";
+  const APP_VERSION = "37";
   const CARD_FONT = '"Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif';
   const COMMENT_FONT = '"Zen Kurenaido", "Hiragino Mincho ProN", serif';
 
@@ -26,6 +26,7 @@
       help: null,
     },
     photoInput: document.getElementById("photo-input"),
+    albumInput: document.getElementById("album-input"),
     cameraInput: document.getElementById("camera-input"),
     photoPreview: document.getElementById("photo-preview"),
     photoPlaceholder: document.getElementById("photo-placeholder"),
@@ -346,7 +347,11 @@
     try {
       setPhoto(await compressImage(file));
       renderShotInfo(els.shotInfo, null, "撮影情報を読んでいます。");
-      state.shotInfo = window.PhotoExif ? await window.PhotoExif.readShotInfo(file) : null;
+      try {
+        state.shotInfo = window.PhotoExif ? await window.PhotoExif.readShotInfo(file) : null;
+      } catch (error) {
+        state.shotInfo = null;
+      }
       renderShotInfo(els.shotInfo, state.shotInfo, "この写真にはカメラ、レンズ、絞り、シャッタースピード、撮影地の情報が残っていません。");
     } catch (error) {
       toast("写真を読み込めませんでした");
@@ -377,6 +382,7 @@
     els.photoPreview.classList.add("hidden");
     els.photoPlaceholder.classList.remove("hidden");
     els.photoInput.value = "";
+    if (els.albumInput) els.albumInput.value = "";
     els.cameraInput.value = "";
     renderShotInfo(els.shotInfo, null, "");
     renderCompareBanner();
@@ -1486,9 +1492,8 @@
       loadSample();
     });
     document.getElementById("btn-setup-sample").addEventListener("click", loadSample);
-    document.getElementById("btn-camera").addEventListener("click", function () { els.cameraInput.click(); });
-    document.getElementById("btn-album").addEventListener("click", function () { els.photoInput.click(); });
     els.photoInput.addEventListener("change", function (event) { handleFile(event.target.files[0]); });
+    if (els.albumInput) els.albumInput.addEventListener("change", function (event) { handleFile(event.target.files[0]); });
     els.cameraInput.addEventListener("change", function (event) { handleFile(event.target.files[0]); });
     document.getElementById("btn-ai-critique").addEventListener("click", runAiCritique);
     document.getElementById("btn-setup-back").addEventListener("click", function () { showScreen("home"); });
@@ -1533,13 +1538,20 @@
   }
 
   function init() {
-    fillGenreOptions();
-    renderHomeCategories();
-    ensureHelpScreen();
-    bind();
-    ensureFreshApp();
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=" + APP_VERSION, { updateViaCache: "none" }).catch(function () {});
+    try {
+      if (!window.PhotoCritique || !window.PhotoAnalyzer) {
+        throw new Error("app-not-ready");
+      }
+      fillGenreOptions();
+      renderHomeCategories();
+      ensureHelpScreen();
+      bind();
+      ensureFreshApp();
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js?v=" + APP_VERSION, { updateViaCache: "none" }).catch(function () {});
+      }
+    } catch (error) {
+      toast("画面の準備に失敗しました。再読み込みしてください");
     }
   }
 

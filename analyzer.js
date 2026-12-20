@@ -153,8 +153,18 @@
     };
   }
 
+  function dataUrlToBlob(dataUrl) {
+    const parts = String(dataUrl || "").split(",");
+    const mimeMatch = parts[0] ? parts[0].match(/:(.*?);/) : null;
+    const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+    const binary = atob(parts[1] || "");
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return new Blob([bytes], { type: mime });
+  }
+
   async function captionPhoto(dataUrl) {
-    const blob = await (await fetch(dataUrl)).blob();
+    const blob = dataUrlToBlob(dataUrl);
     const response = await withTimeout(
       fetch(CAPTION_URL + "?style=" + encodeURIComponent(CAPTION_STYLE), {
         method: "POST",
@@ -203,38 +213,46 @@
     };
   }
 
+  function isEverydayPhoto(caption, meta) {
+    const text = String(caption || "");
+    if (meta && (meta.genre === "snap" || meta.genre === "event")) return true;
+    return /ハンバーガー|バーガー|フライドポテト|ポテト|料理|食事|ランチ|定食|ラーメン|寿司|弁当|丼|カフェ|レストラン|テーブルの上|皿の上|飲み物|コーラ|スマホで撮|日常|記録写真|記念写真|何気ない/.test(text);
+  }
+
   function scorePhoto(stats, caption, meta) {
     const graphic = captionHas(caption, ["イラスト", "グラフィック", "図形", "単純化", "写真というより", "記号的"]);
     const blurred = captionHas(caption, ["ピンボケ", "手ブレ", "焦点が合っていない", "ピントが外れ", "ピントが甘い", "主題がぼけ", "顔がぼけ", "全体がぼけ", "全体にぼけ"]);
     const weakSubject = captionHas(caption, ["主題がはっきりしない", "何が主題", "主題が弱い", "散漫"]);
     const clippedHighlight = captionHas(caption, ["白飛び", "飛んでいる"]);
     const crushedSubject = captionHas(caption, ["主題が黒つぶれ", "顔が黒つぶれ", "何も見えない"]);
-    const unique = captionHas(caption, ["独自", "珍しい", "決定的瞬間", "この写真でしか"]);
-    const modeledLight = captionHas(caption, ["逆光", "サイド", "陰影", "立体", "リム", "斜光"]);
-    const flatLight = captionHas(caption, ["平坦", "均一", "のっぺり"]);
+    const unique = captionHas(caption, ["珍しい", "決定的瞬間", "この写真でしか", "独自の視点", "独自の切り取り"]);
+    const modeledLight = captionHas(caption, ["逆光", "サイド光", "斜光", "リムライト", "立体感が生", "立体感を"]);
+    const flatLight = captionHas(caption, ["平坦", "均一", "のっぺり", "立体感はほとんど", "立体感が乏"]);
+    const scaleContrast = captionHas(caption, ["対比", "スケール", "広大"]) && captionHas(caption, ["小さ"]);
     const landscape = meta && meta.genre === "landscape";
     const portrait = meta && meta.genre === "portrait";
+    const everyday = isEverydayPhoto(caption, meta);
     const tone = relativeTone(stats);
 
     const mono = stats.saturation < 0.12 || captionHas(caption, ["モノクロ", "白黒", "モノトーン"]);
 
-    let composition = 18;
+    let composition = everyday ? 15 : 17;
     if (stats.centerShare >= 0.10 && stats.centerShare <= 0.32) composition += 1;
     else if (stats.centerShare > 0.40) composition -= 1;
-    if (stats.balance > 0.90) composition += 2;
+    if (stats.balance > 0.92) composition += 1;
     if (stats.maxEdgeShare < 0.28) composition += 1;
     if (tone.edgeMean < 2.0 && tone.detailP95 < 8) composition -= 2;
     if (weakSubject) composition -= 2;
     if (graphic) composition -= 2;
-    if (captionHas(caption, ["構図", "対称", "遠近", "導線", "配置"])) composition += 1;
+    if (captionHas(caption, ["対称", "遠近", "導線", "視線誘導"])) composition += 1;
+    if (scaleContrast && !everyday) composition += 1;
     if (portrait && captionHas(caption, ["顔", "瞳", "目", "肖像"])) composition += 1;
     if (blurred) composition -= 2;
-    if (composition >= 20 && unique && !weakSubject && !graphic && !blurred) composition += 1;
+    if (composition >= 20 && unique && !weakSubject && !graphic && !blurred && !everyday) composition += 1;
     composition = clamp(composition, 10, 24);
 
-    let light = 18;
-    if (tone.contrast >= 0.30 && tone.contrast <= 0.90) light += 2;
-    else if (tone.contrast >= 0.22) light += 1;
+    let light = everyday ? 15 : 17;
+    if (tone.contrast >= 0.30 && tone.contrast <= 0.90) light += 1;
     else if (tone.contrast < 0.18) light -= 2;
     if (stats.highlightRatio > 0.12) light -= 2;
     else if (stats.highlightRatio > 0.08) light -= 1;
@@ -244,10 +262,11 @@
     if (graphic) light -= 2;
     if (modeledLight && !flatLight) light += 1;
     else if (flatLight) light -= 1;
-    if (captionHas(caption, ["光", "陰影", "シルエット", "ドラマ"])) light += 1;
+    if (!everyday && !flatLight && captionHas(caption, ["左上から", "右上から", "差し込", "斜めから"])) light += 1;
+    if (captionHas(caption, ["シルエット", "ドラマチック"])) light += 1;
     light = clamp(light, 10, 24);
 
-    let color = 18;
+    let color = everyday ? 15 : 17;
     if (mono) {
       if (tone.contrast >= 0.34) color += 2;
       else if (tone.contrast >= 0.24) color += 1;
@@ -258,24 +277,24 @@
       if (stats.saturation > 0.72) color -= landscape ? 1 : 2;
       else if (stats.saturation > 0.60) color -= 1;
       if (Math.abs(stats.warmth) > 62) color -= 1;
-      if (captionHas(caption, ["対比", "統一", "トーン", "暖色", "グラデーション"])) color += 1;
     }
-    if (tone.contrast >= 0.30) color += 1;
+    if (tone.contrast >= 0.34) color += 1;
     else if (tone.contrast < 0.18) color -= 1;
     if (graphic) color -= 2;
+    if (!everyday && captionHas(caption, ["青緑", "階調が豊か", "色の対比", "鮮やか"])) color += 1;
     color = clamp(color, 10, 24);
 
-    let emotion = 17;
-    if (captionHas(caption, ["主題", "顔", "人物", "肖像", "視線"])) emotion += 1;
-    if (captionHas(caption, ["雰囲気", "印象", "物語", "静か"])) emotion += 1;
+    let emotion = everyday ? 13 : 16;
+    if (captionHas(caption, ["視線", "表情", "物語性", "佇む", "見つめて"])) emotion += 1;
     if (unique) emotion += 1;
-    if (composition >= 20 && color >= 19) emotion += 1;
-    if (modeledLight || captionHas(caption, ["対比", "ドラマ"])) emotion += 1;
+    if (scaleContrast && !everyday) emotion += 1;
+    if (composition >= 20 && color >= 19 && !everyday) emotion += 1;
+    if (modeledLight && !everyday) emotion += 1;
     if (weakSubject) emotion -= 2;
     if (graphic) emotion -= 3;
     if (blurred) emotion -= 2;
     if (portrait && captionHas(caption, ["目", "瞳", "表情"])) emotion += 1;
-    emotion = Math.min(emotion, Math.max(composition, light, color) + 2);
+    emotion = Math.min(emotion, Math.max(composition, light, color) + 1);
     emotion = clamp(emotion, 10, 24);
 
     let scores = {
@@ -286,14 +305,21 @@
     };
     let total = composition + light + color + emotion;
     const strongCount = [composition, light, color, emotion].filter(function (score) { return score >= 22; }).length;
+    if (everyday && total > 76) {
+      scores = pullDown(scores, 76);
+      total = scores.composition + scores.light + scores.color + scores.emotion;
+    }
     if (total >= 95 && (strongCount < 4 || emotion < 23 || !unique)) {
       scores = pullDown(scores, 94);
       total = scores.composition + scores.light + scores.color + scores.emotion;
     }
-    if (total >= 90 && (strongCount < 3 || emotion < 22 || graphic || !unique || composition < 21 || light < 21)) {
+    if (total >= 90 && (strongCount < 3 || emotion < 22 || graphic || !unique || composition < 21 || light < 21 || everyday)) {
       scores = pullDown(scores, 89);
     }
-    if (total >= 85 && (graphic || weakSubject || blurred)) {
+    if (total >= 80 && (graphic || weakSubject || blurred || everyday)) {
+      scores = pullDown(scores, 79);
+    }
+    if (total >= 85 && (graphic || weakSubject || blurred || everyday)) {
       scores = pullDown(scores, 84);
     }
     return scores;
@@ -317,9 +343,20 @@
   }
 
   function captionSentences(caption) {
-    return String(caption || "").split(/(?<=[。！？])/).map(function (part) {
-      return part.trim();
-    }).filter(Boolean);
+    const text = String(caption || "");
+    const parts = [];
+    let buffer = "";
+    for (let i = 0; i < text.length; i += 1) {
+      const char = text.charAt(i);
+      buffer += char;
+      if (char === "。" || char === "！" || char === "？") {
+        const sentence = buffer.trim();
+        if (sentence) parts.push(sentence);
+        buffer = "";
+      }
+    }
+    if (buffer.trim()) parts.push(buffer.trim());
+    return parts;
   }
 
   function pickCaption(caption, labels, keywords) {

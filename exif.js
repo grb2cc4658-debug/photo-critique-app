@@ -134,9 +134,19 @@
       .join(" ");
   }
 
+  function readFileBuffer(file) {
+    if (file.arrayBuffer) return file.arrayBuffer();
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onload = function () { resolve(reader.result); };
+      reader.onerror = reject;
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
   async function readShotInfo(file) {
     if (!file) return null;
-    const buffer = await file.arrayBuffer();
+    const buffer = await readFileBuffer(file);
     const info = parseExif(buffer);
     if (!info) return null;
     if (info.lat != null && info.lon != null) {

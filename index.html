@@ -15,7 +15,19 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Zen+Kurenaido&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=36" />
+  <link rel="stylesheet" href="./styles.css?v=37" />
+  <script>
+    (function () {
+      fetch("./version.json?ts=" + Date.now(), { cache: "no-store" }).then(function (response) {
+        return response.ok ? response.json() : null;
+      }).then(function (data) {
+        if (!data || !data.version) return;
+        var current = "";
+        try { current = new URLSearchParams(location.search).get("v") || ""; } catch (error) {}
+        if (current !== data.version) location.replace("./index.html?v=" + encodeURIComponent(data.version));
+      }).catch(function () {});
+    })();
+  </script>
 </head>
 <body>
   <div class="app">
@@ -52,11 +64,14 @@
           <input id="photo-input" type="file" accept="image/*" />
         </div>
         <div class="row" style="margin-top:10px;">
-          <button class="btn" id="btn-camera" type="button">カメラ</button>
-          <button class="btn" id="btn-album" type="button">アルバム</button>
+          <label class="btn file-btn">カメラ
+            <input id="camera-input" type="file" accept="image/*" capture="environment" />
+          </label>
+          <label class="btn file-btn">アルバム
+            <input id="album-input" type="file" accept="image/*" />
+          </label>
         </div>
         <button class="btn btn-ghost btn-block" id="btn-setup-sample" type="button" style="margin-top:10px;">サンプル写真を使う</button>
-        <input id="camera-input" class="hidden" type="file" accept="image/*" capture="environment" />
         <div id="compare-banner" class="compare-banner hidden"></div>
         <div id="shot-info" class="shot-info hidden"></div>
       </div>
@@ -120,9 +135,9 @@
   </nav>
   <div class="toast" id="toast"></div>
 
-  <script src="./exif.js?v=36"></script>
-  <script src="./critique.js?v=36"></script>
-  <script src="./analyzer.js?v=36"></script>
-  <script src="./app.js?v=36"></script>
+  <script src="./exif.js?v=37"></script>
+  <script src="./critique.js?v=37"></script>
+  <script src="./analyzer.js?v=37"></script>
+  <script src="./app.js?v=37"></script>
 </body>
 </html>
