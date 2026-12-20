@@ -54,10 +54,11 @@ img { max-width: 100%; display: block; }
 
 .brand h1 {
   font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 600;
   margin: 0;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
 }
 
 .brand p {
@@ -381,6 +382,6 @@ img { max-width: 100%; display: block; }
 }
 
 @media (min-width: 720px) {
-  .brand h1 { font-size: 34px; }
+  .brand h1 { font-size: 32px; }
   .photo-drop img { height: 360px; }
 }

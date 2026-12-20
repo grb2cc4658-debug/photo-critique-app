@@ -1,6 +1,6 @@
 {
-  "name": "写真講評",
-  "short_name": "写真講評",
+  "name": "No photo No life",
+  "short_name": "No photo No life",
   "description": "社内写真部向け。構図・光・色・感動レベルで写真を講評する無料アプリ。",
   "start_url": "./index.html",
   "display": "standalone",

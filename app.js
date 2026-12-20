@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "26";
+  const APP_VERSION = "27";
   const CARD_FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif';
   const COMMENT_FONT = '"Yomogi", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif';
 
@@ -983,8 +983,8 @@
       try {
         await navigator.share({
           files: [file],
-          title: "AI写真採点結果",
-          text: "AI写真採点結果 " + state.currentResult.result.total + "点",
+          title: "No photo No life",
+          text: "No photo No life " + state.currentResult.result.total + "点",
         });
         return;
       } catch (error) {
