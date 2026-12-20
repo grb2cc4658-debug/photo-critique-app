@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "35";
+  const APP_VERSION = "36";
   const CARD_FONT = '"Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif';
   const COMMENT_FONT = '"Zen Kurenaido", "Hiragino Mincho ProN", serif';
 
@@ -694,7 +694,8 @@
   function isUsableSubject(subject) {
     const value = String(subject || "");
     if (value.length < 2 && !/^[海波山月花船空]$/.test(value)) return false;
-    if (/主題|写真の内容|この写真|この画像|画面の|雰囲気|構図として/.test(value)) return false;
+    if (/主題|写真の内容|この写真|この画像|画面の|雰囲気|構図として|として|明るさ|白飛び|黒つぶれ|シャープ|中庸|控えめ|強め|自然寄り/.test(value)) return false;
+    if (/[、,]/.test(value)) return false;
     if (/[はがをにへとで]$/.test(value)) return false;
     if (/浮か|映っ|見え|並ん|立っ|写っ|広が|当たる/.test(value)) return false;
     if (/が|を/.test(value) && /[るうくすつぬふむいたっび]$/.test(value)) return false;
@@ -857,9 +858,54 @@
     }
     if (/静か|静けさ|静寂|静謐/.test(source) && !/海/.test(source)) uniquePush(leads, "静けさの中にある");
     if (details.color && !details.flatColor && leads.length < 2) uniquePush(leads, details.color + "の中にある");
-    if (!leads.length && subject) uniquePush(leads, clipCommentPhrase(subject, 10) + "の前にある");
+    if (!leads.length && isUsableSubject(subject)) uniquePush(leads, clipCommentPhrase(subject, 10) + "の前にある");
     if (!leads.length) uniquePush(leads, "画面に残る光の中にある");
     return leads;
+  }
+
+  function isFallbackSeen(text) {
+    const source = String(text || "");
+    if (!source) return true;
+    if (/^(ポートレート|風景|商品・物撮り|イベント・記録|建築|スナップ|その他|写真)として、/.test(source)) return true;
+    if (/^(全体に暗め|全体に明るめ|明るさは中庸)で、/.test(source)) return true;
+    return /明るさは中庸|全体に暗め|全体に明るめ/.test(source) && /白飛び|黒つぶれ|シャープ|色は控えめ|色が強め|色は自然寄り/.test(source);
+  }
+
+  function fallbackCommentLines(text, total) {
+    const source = String(text || "");
+    const seed = commentSeed(source + "|" + String(total || ""));
+    const leads = [];
+    if (/全体に暗め/.test(source)) {
+      uniquePush(leads, "落ち着いた暗さの中にある");
+      uniquePush(leads, "深い影の中にある");
+    } else if (/全体に明るめ/.test(source)) {
+      uniquePush(leads, "明るい光の中にある");
+      uniquePush(leads, "やわらかな明るさの中にある");
+    } else {
+      uniquePush(leads, "やわらかな光の中にある");
+      uniquePush(leads, "画面に残る光の中にある");
+    }
+    if (/白飛び/.test(source) && !/白飛びや黒つぶれは少ない/.test(source)) uniquePush(leads, "強い光の中にある");
+    if (/黒つぶれ/.test(source) && !/白飛びや黒つぶれは少ない/.test(source)) uniquePush(leads, "深い影の中にある");
+    if (/色は控えめ/.test(source)) uniquePush(leads, "抑えた色の中にある");
+    if (/色が強め/.test(source)) uniquePush(leads, "強い色の中にある");
+
+    const beauties = [];
+    if (/色は控えめ/.test(source)) uniquePush(beauties, "抑えた色合いの美しさ");
+    if (/色が強め/.test(source)) uniquePush(beauties, "強い色の美しさ");
+    if (/色は自然寄り/.test(source)) uniquePush(beauties, "自然な色合いの美しさ");
+    if (/細部まで比較的はっきり/.test(source)) uniquePush(beauties, "澄んだ描写の美しさ");
+    if (/全体に甘く見える/.test(source)) uniquePush(beauties, "やわらかな描写の美しさ");
+    if (/全体に暗め/.test(source)) uniquePush(beauties, "暗さの中に残る光の美しさ");
+    if (/全体に明るめ/.test(source)) uniquePush(beauties, "明るい画面の美しさ");
+    if (!beauties.length) uniquePush(beauties, "画面に残る色と光の美しさ");
+
+    const lead = leads[seed % leads.length];
+    let beauty = beauties[(seed >>> 3) % beauties.length];
+    if (beauty.indexOf(lead.replace(/の中にある$/, "")) >= 0 && beauties.length > 1) {
+      beauty = beauties[((seed >>> 3) + 1) % beauties.length];
+    }
+    return [finishLead(lead), finishClose(beauty + "が心に残る一枚です")];
   }
 
   function beautyPhrase(text, details, subject) {
@@ -875,14 +921,15 @@
     if (details.color && /長方形|色面|ベージュ/.test(source)) return details.color + "の美しさ";
     if (details.moment === "砕ける波") return "砕ける波と広い海の美しさ";
     if (details.moment === "水面の反射") return "水面に映る夜景の美しさ";
-    if (details.color && subject) return clipCommentPhrase(subject, 10) + "の美しさ";
-    if (subject) return clipCommentPhrase(subject, 12) + "の美しさ";
+    if (details.color && isUsableSubject(subject)) return clipCommentPhrase(subject, 10) + "の美しさ";
+    if (isUsableSubject(subject)) return clipCommentPhrase(subject, 12) + "の美しさ";
     if (details.color) return details.color + "の美しさ";
     return "画面に残る色と光の美しさ";
   }
 
   function cardCommentLines(result) {
     const text = String((result && result.seen) || "");
+    if (isFallbackSeen(text)) return fallbackCommentLines(text, result && result.total);
     const subject = captionSubject(text);
     const details = extractCommentDetails(text, subject);
     const seed = commentSeed(text + "|" + String((result && result.total) || ""));

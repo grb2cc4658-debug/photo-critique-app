@@ -184,7 +184,7 @@
     const light = stats.highlightRatio > 0.08 ? "白飛びが目立つ" : stats.shadowRatio > 0.12 ? "黒つぶれが目立つ" : "大きな白飛びや黒つぶれは少ない";
     const focus = stats.sharpness < 8 ? "全体に甘く見える" : stats.sharpness > 18 ? "細部まで比較的はっきりしている" : "まずまずのシャープさ";
     const color = stats.saturation < 0.18 ? "色は控えめ" : stats.saturation > 0.45 ? "色が強め" : "色は自然寄り";
-    return (meta.genreName || "写真") + "として、" + tone + "で、" + light + "。" + focus + "。" + color + "。";
+    return tone + "で、" + light + "。" + focus + "。" + color + "。";
   }
 
   function captionHas(caption, words) {
