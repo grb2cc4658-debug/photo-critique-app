@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "37";
+  const APP_VERSION = "38";
   const CARD_FONT = '"Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif';
   const COMMENT_FONT = '"Zen Kurenaido", "Hiragino Mincho ProN", serif';
 
@@ -877,6 +877,81 @@
     return /明るさは中庸|全体に暗め|全体に明るめ/.test(source) && /白飛び|黒つぶれ|シャープ|色は控えめ|色が強め|色は自然寄り/.test(source);
   }
 
+  function weakestCategory(result) {
+    const categories = (result && result.categories) || [];
+    if (!categories.length) return null;
+    return categories.slice().sort(function (a, b) {
+      return a.score - b.score;
+    })[0];
+  }
+
+  function improvementCommentLines(result) {
+    const text = String((result && result.seen) || "");
+    const total = Number((result && result.total) || 0);
+    const seed = commentSeed(text + "|" + String(total));
+    const weak = weakestCategory(result);
+    const weakId = weak && weak.id;
+    const specificLeads = [];
+    const specificCloses = [];
+    const leads = [];
+    const closes = [];
+
+    if (/ハンバーガー|バーガー|ポテト|料理|食事|皿の上|テーブルの上/.test(text)) {
+      uniquePush(specificLeads, "食事の記録で止まっている");
+      uniquePush(specificLeads, "日常の食卓で止まっている");
+      uniquePush(specificCloses, "料理を作品として立てたい");
+    } else if (/イラスト|図形|単純化|写真というより/.test(text)) {
+      uniquePush(specificLeads, "形は整っている");
+      uniquePush(specificCloses, "質感と奥行きを足したい");
+    }
+    if (/甘く見える|ピンボケ|ピントが甘|ピントが甘い|全体に甘い/.test(text)) {
+      uniquePush(specificLeads, "描写がまだ甘い");
+      uniquePush(specificCloses, "主題のピントを詰めたい");
+    }
+    if (/平坦|のっぺり|立体感はほとんど|立体感が乏|光の方向は明確ではな/.test(text)) {
+      uniquePush(specificLeads, "光の立体感が弱い");
+      uniquePush(specificCloses, "陰影で立体感を足したい");
+    }
+    if (/全体に暗め/.test(text) || (/黒つぶれ/.test(text) && !/黒つぶれは少ない/.test(text))) {
+      uniquePush(specificLeads, "暗さに沈んでいる");
+      uniquePush(specificCloses, "見せたい部分に光を集めたい");
+    }
+    if ((/白飛びが目立つ|白飛びしている/.test(text)) && !/白飛びや黒つぶれは少ない/.test(text)) {
+      uniquePush(specificLeads, "明るい部分が飛びやすい");
+      uniquePush(specificCloses, "ハイライトを残して撮りたい");
+    }
+
+    if (weakId === "composition") {
+      uniquePush(leads, "主題の置き方がまだ弱い");
+      uniquePush(leads, "切り取りがまだ甘い");
+      uniquePush(closes, "立ち位置と余白を詰めたい");
+    } else if (weakId === "light") {
+      uniquePush(leads, "光の向きがまだ弱い");
+      uniquePush(leads, "光の見せ場が足りない");
+      uniquePush(closes, "見せたい部分に光を集めたい");
+    } else if (weakId === "color") {
+      uniquePush(leads, "色の方針がまだ散っている");
+      uniquePush(leads, "色の印象が定まっていない");
+      uniquePush(closes, "残す色をもっと決めたい");
+    } else {
+      uniquePush(leads, "見る理由がまだ弱い");
+      uniquePush(leads, "決定力がまだ足りない");
+      uniquePush(closes, "作品としての一点を足したい");
+    }
+
+    const leadPool = specificLeads.length ? specificLeads : leads;
+    const closePool = specificCloses.length ? specificCloses.concat(closes) : closes;
+    if (!leadPool.length) uniquePush(leadPool, "成立はしているが決め手が弱い");
+    if (!closePool.length) uniquePush(closePool, "作品としての詰めがまだ足りない");
+
+    const lead = leadPool[seed % leadPool.length];
+    let close = closePool[(seed >>> 3) % closePool.length];
+    if (close.indexOf(lead.replace(/で止まっている$|がまだ弱い$|がまだ甘い$|がまだ足りない$/, "")) >= 0 && closePool.length > 1) {
+      close = closePool[((seed >>> 3) + 1) % closePool.length];
+    }
+    return [finishLead(lead), finishClose(close)];
+  }
+
   function fallbackCommentLines(text, total) {
     const source = String(text || "");
     const seed = commentSeed(source + "|" + String(total || ""));
@@ -935,6 +1010,7 @@
 
   function cardCommentLines(result) {
     const text = String((result && result.seen) || "");
+    if (Number((result && result.total) || 0) < 80) return improvementCommentLines(result);
     if (isFallbackSeen(text)) return fallbackCommentLines(text, result && result.total);
     const subject = captionSubject(text);
     const details = extractCommentDetails(text, subject);
