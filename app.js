@@ -1,7 +1,7 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "28";
+  const APP_VERSION = "29";
   const CARD_FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif';
   const COMMENT_FONT = '"Yomogi", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif';
 
@@ -612,30 +612,58 @@
     return { drawW: drawW, drawH: drawH, dx: x + (boxW - drawW) / 2, dy: y + (boxH - drawH) / 2 };
   }
 
+  function clipCommentPhrase(text, max) {
+    const source = String(text || "").replace(/[、。\s]+$/g, "");
+    if (source.length <= max) return source;
+    const cut = source.slice(0, max);
+    const marks = ["と", "の", "や", "、"];
+    let idx = -1;
+    marks.forEach(function (mark) {
+      idx = Math.max(idx, cut.lastIndexOf(mark));
+    });
+    return (idx >= 4 ? cut.slice(0, idx) : cut).replace(/[とのや、]$/g, "");
+  }
+
+  function captionSubject(text) {
+    const first = String(text || "").split(/[。！？]/)[0] || "";
+    let subject = first
+      .replace(/^この画像は、?/, "")
+      .replace(/^画面の主題は、?/, "")
+      .replace(/^主題は、?/, "")
+      .replace(/^写真の内容[:：]\s*/, "");
+    subject = subject.split(/で、|です|であり|で塗り/)[0] || subject;
+    subject = subject
+      .replace(/を描いた.*$/, "")
+      .replace(/が描かれて.*$/, "")
+      .replace(/中央に垂直に立つ/, "")
+      .replace(/^[、\s]+|[、\s]+$/g, "");
+    return clipCommentPhrase(subject, 14);
+  }
+
+  function captionMoodLead(text) {
+    if (text.indexOf("夜明け") >= 0) return "夜明けの静けさの中にある、";
+    if (text.indexOf("夕暮") >= 0 || text.indexOf("夕焼") >= 0 || text.indexOf("夕景") >= 0) return "夕暮れの光の中にある、";
+    if (text.indexOf("夜") >= 0) return "夜の空気の中にある、";
+    if (text.indexOf("朝") >= 0) return "朝の光の中にある、";
+    if (text.indexOf("幻想") >= 0) return "幻想的な空気の中にある、";
+    if (text.indexOf("静か") >= 0 || text.indexOf("静けさ") >= 0 || text.indexOf("静寂") >= 0) return "静かな空気の中にある、";
+    if (text.indexOf("寂し") >= 0 || text.indexOf("孤独") >= 0) return "静かな余韻の中にある、";
+    if (text.indexOf("単色") >= 0 || text.indexOf("塗りつぶ") >= 0) return "一面に広がる色の中にある、";
+    return "";
+  }
+
   function cardCommentLines(result) {
     const text = String((result && result.seen) || "");
-    const moodLead = text.indexOf("静") >= 0 || text.indexOf("静寂") >= 0
-      ? "静けさの中にある、"
-      : text.indexOf("幻想") >= 0
-        ? "幻想的な空気の中にある、"
-        : text.indexOf("寂") >= 0
-          ? "静かな余韻の中にある、"
-          : text.indexOf("夕") >= 0 || text.indexOf("朝") >= 0 || text.indexOf("夜") >= 0
-            ? "移ろう光の中にある、"
-            : "画面に残る空気の中にある、";
-    const preferred = ["港", "クレーン", "建物", "通路", "山", "月", "花", "人物", "顔", "船", "鳥", "車", "海", "雲", "空", "光"];
-    const found = preferred.filter(function (noun) { return text.indexOf(noun) >= 0; });
-    let second;
-    if (text.indexOf("空") >= 0 && found.length && found[0] !== "空") {
-      second = "大きな空と" + found[0] + "の美しさが心に残る一枚です。";
-    } else if (found.length >= 2) {
-      second = found[0] + "と" + found[1] + "の美しさが心に残る一枚です。";
-    } else if (found.length === 1) {
-      second = found[0] + "の印象が心に残る一枚です。";
-    } else {
-      second = "この写真の空気が心に残る一枚です。";
+    const subject = captionSubject(text);
+    const moodLead = captionMoodLead(text);
+    const line1 = moodLead || (subject ? subject + "が目に残る、" : "画面に残る空気の中にある、");
+    const line2 = subject
+      ? clipCommentPhrase(subject, 12) + "が心に残る一枚です。"
+      : "この写真の空気が心に残る一枚です。";
+    if (line1.replace(/、$/, "") === subject) {
+      return [subject + "が目に残る、", line2];
     }
-    return [moodLead, second];
+    return [line1, line2];
   }
 
   function drawLeaf(ctx, x, y, flip, color) {

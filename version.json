@@ -1,4 +1,4 @@
 {
-  "version": "28",
-  "scoring": "exif-and-retake-compare"
+  "version": "29",
+  "scoring": "photo-specific-card-comment"
 }
