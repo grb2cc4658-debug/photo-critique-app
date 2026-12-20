@@ -1,9 +1,9 @@
 (function () {
   const Critique = window.PhotoCritique;
   const STORAGE_KEY = "photo-critique-history-v3";
-  const APP_VERSION = "29";
-  const CARD_FONT = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif';
-  const COMMENT_FONT = '"Yomogi", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif';
+  const APP_VERSION = "30";
+  const CARD_FONT = '"Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif';
+  const COMMENT_FONT = '"Zen Kurenaido", "Hiragino Mincho ProN", serif';
 
   const state = {
     photoDataUrl: "",
@@ -465,11 +465,11 @@
         document.fonts.load(cardFont(400, 18)),
         document.fonts.load(cardFont(500, 22)),
         document.fonts.load(cardFont(700, 30)),
-        document.fonts.load(cardFont(700, 64)),
-        document.fonts.load(cardFont(700, 154)),
+        document.fonts.load(cardFont(900, 64)),
+        document.fonts.load(cardFont(900, 154)),
         document.fonts.load(cardFont(500, 28)),
         document.fonts.load(cardFont(500, 34)),
-        document.fonts.load('400 32px "Yomogi"'),
+        document.fonts.load('400 32px "Zen Kurenaido"'),
       ]);
     } catch (error) {}
   }
@@ -666,32 +666,92 @@
     return [line1, line2];
   }
 
+  function drawSoftLeaf(ctx, x, y, angle, length, width, fill, fillAlpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(width, -length * 0.42, 0.2, -length);
+    ctx.quadraticCurveTo(-width, -length * 0.42, 0, 0);
+    ctx.closePath();
+    ctx.globalAlpha = fillAlpha == null ? 0.42 : fillAlpha;
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.globalAlpha = Math.min(1, (fillAlpha == null ? 0.42 : fillAlpha) + 0.4);
+    ctx.strokeStyle = fill;
+    ctx.lineWidth = 1.35;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, -1);
+    ctx.quadraticCurveTo(0.4, -length * 0.5, 0.1, -length + 1.5);
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBlossom(ctx, x, y, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = color;
+    for (let i = 0; i < 5; i += 1) {
+      const a = (Math.PI * 2 * i) / 5 - Math.PI / 2;
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(a) * 3.4, Math.sin(a) * 3.4, 2.6, 1.7, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#f3d7a4";
+    ctx.beginPath();
+    ctx.arc(0, 0, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawLeaf(ctx, x, y, flip, color) {
     ctx.save();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.8;
-    ctx.lineCap = "round";
     ctx.translate(x, y);
-    if (flip) ctx.scale(-1, 1);
+    ctx.scale(1.18, 1.18);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.7;
+    ctx.lineCap = "round";
+    ctx.globalAlpha = 0.8;
     ctx.beginPath();
-    ctx.moveTo(0, 38);
-    ctx.quadraticCurveTo(-16, 6, -4, -34);
+    if (flip) {
+      ctx.moveTo(-8, 50);
+      ctx.quadraticCurveTo(10, 16, -2, -16);
+      ctx.quadraticCurveTo(-12, -38, 2, -56);
+    } else {
+      ctx.moveTo(8, 46);
+      ctx.quadraticCurveTo(-10, 14, 2, -18);
+      ctx.quadraticCurveTo(10, -34, -2, -46);
+    }
     ctx.stroke();
-    [
-      [-14, 20, -0.8],
-      [-16, 4, -1.0],
-      [-12, -12, -1.15],
-      [-6, -26, -1.3],
-      [10, 14, 0.65],
-      [12, -2, 0.9],
-      [8, -18, 1.1],
-    ].forEach(function (leaf) {
-      ctx.beginPath();
-      ctx.moveTo(leaf[0] > 0 ? 0 : -2, leaf[1] + 4);
-      ctx.quadraticCurveTo(leaf[0], leaf[1] - 2, leaf[0] + (leaf[0] > 0 ? 8 : -8), leaf[1] - 8);
-      ctx.quadraticCurveTo(leaf[0], leaf[1] + 6, leaf[0] > 0 ? 0 : -2, leaf[1] + 4);
-      ctx.stroke();
+
+    const leaves = flip
+      ? [
+          [-10, 36, -2.15, 18, 7],
+          [6, 26, 0.95, 17, 6.5],
+          [-8, 14, -2.05, 18, 7],
+          [8, 4, 1.05, 16, 6],
+          [-6, -8, -1.85, 17, 6.5],
+          [6, -20, 0.8, 16, 6],
+          [-2, -34, -0.35, 15, 5.5],
+          [8, -44, 0.55, 14, 5],
+        ]
+      : [
+          [10, 32, 2.2, 17, 6.5],
+          [-6, 22, -1.05, 16, 6],
+          [8, 10, 2.05, 17, 6.5],
+          [-8, 0, -1.15, 16, 6],
+          [4, -14, 1.7, 15, 5.5],
+          [-4, -26, -0.7, 14, 5],
+        ];
+    leaves.forEach(function (leaf) {
+      drawSoftLeaf(ctx, leaf[0], leaf[1], leaf[2], leaf[3], leaf[4], color);
     });
+    drawBlossom(ctx, flip ? 4 : 0, flip ? -50 : -40, flip ? "#d9c3ea" : "#f0c7b0");
     ctx.restore();
   }
 
@@ -748,11 +808,11 @@
     const lines = cardCommentLines(result);
     const ink = theme.comment || theme.accent;
     const mid = y + Math.min(h * 0.54, Math.max(86, h / 2));
-    drawLeaf(ctx, x + 46, mid + 8, false, theme.accent);
-    drawLeaf(ctx, x + w - 46, mid + 4, true, theme.accent);
+    drawLeaf(ctx, x + 48, mid + 20, false, theme.accent);
+    drawLeaf(ctx, x + w - 46, mid + 14, true, theme.accent);
 
-    const maxW = w - 150 - 78;
-    let fontSize = 34;
+    const maxW = w - 210;
+    let fontSize = 32;
     ctx.font = "400 " + fontSize + "px " + COMMENT_FONT;
     while (fontSize > 22 && (ctx.measureText(lines[0]).width > maxW || ctx.measureText(lines[1]).width > maxW)) {
       fontSize -= 1;
@@ -765,15 +825,16 @@
     drawCameraMark(ctx, -w * 0.34, -38, ink);
     ctx.fillStyle = ink;
     ctx.font = "400 " + fontSize + "px " + COMMENT_FONT;
-    ctx.fillText(lines[0], -w * 0.28, -8);
-    ctx.fillText(lines[1], -w * 0.26, 32);
+    ctx.fillText(lines[0], -w * 0.30, -8);
+    ctx.fillText(lines[1], -w * 0.28, 32);
     ctx.strokeStyle = theme.accent;
-    ctx.globalAlpha = 0.5;
-    ctx.lineWidth = 1.8;
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 1.6;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(-w * 0.22, 48);
-    ctx.quadraticCurveTo(w * 0.02, 60, w * 0.24, 42);
+    ctx.moveTo(-w * 0.20, 50);
+    ctx.quadraticCurveTo(w * 0.04, 62, w * 0.22, 44);
+    ctx.quadraticCurveTo(w * 0.28, 40, w * 0.30, 48);
     ctx.stroke();
     ctx.restore();
     ctx.restore();
@@ -794,21 +855,20 @@
     ctx.save();
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = "round";
     ctx.translate(x, y);
     if (flip) ctx.scale(-1, 1);
     ctx.beginPath();
-    ctx.moveTo(2, 52);
-    ctx.quadraticCurveTo(-22, 12, -6, -40);
+    ctx.moveTo(4, 54);
+    ctx.quadraticCurveTo(-18, 10, -4, -46);
     ctx.stroke();
-    for (let i = 0; i < 6; i += 1) {
-      const ly = 38 - i * 14;
-      ctx.beginPath();
-      ctx.ellipse(-14, ly, 10, 4.2, -0.75, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(2, ly - 6, 9, 3.8, 0.7, 0, Math.PI * 2);
-      ctx.fill();
+    for (let i = 0; i < 9; i += 1) {
+      const t = i / 8;
+      const ly = 48 - i * 11;
+      const lx = -1 - Math.sin(t * Math.PI) * 12;
+      drawSoftLeaf(ctx, lx - 9, ly, -1.05, 14, 4.6, color, 0.82);
+      drawSoftLeaf(ctx, lx + 7, ly - 4, 0.95, 13, 4.2, color, 0.82);
     }
     ctx.restore();
   }
@@ -978,7 +1038,7 @@
     ctx.fillStyle = bannerInk(theme);
     ctx.font = cardFont(500, 22);
     ctx.fillText("総合得点", panelX + 28, y + 40);
-    ctx.font = cardFont(700, 154);
+    ctx.font = cardFont(900, 154);
     const totalText = String(result.total);
     const totalW = ctx.measureText(totalText).width;
     const denom = "/100点";
@@ -986,7 +1046,7 @@
     const denomW = ctx.measureText(denom).width;
     const scoreLeft = panelX + (panelW - totalW - denomW - 8) / 2;
     ctx.fillStyle = bannerInk(theme);
-    ctx.font = cardFont(700, 154);
+    ctx.font = cardFont(900, 154);
     ctx.fillText(totalText, scoreLeft, y + 142);
     ctx.font = cardFont(500, 34);
     ctx.fillText(denom, scoreLeft + totalW + 8, y + 138);
@@ -1019,13 +1079,13 @@
       ctx.fillStyle = theme.accent;
       ctx.fillText(badge, cx + cardW - 14 - badgeW + 8, cy + 31);
       const num = String(category.score);
-      ctx.font = cardFont(700, 64);
+      ctx.font = cardFont(900, 64);
       const numW = ctx.measureText(num).width;
       ctx.font = cardFont(500, 28);
       const denW = ctx.measureText("/25").width;
       const scoreRight = cx + cardW - 16;
       ctx.fillStyle = theme.accent;
-      ctx.font = cardFont(700, 64);
+      ctx.font = cardFont(900, 64);
       ctx.fillText(num, scoreRight - denW - 6 - numW, cy + 118);
       ctx.fillStyle = theme.muted;
       ctx.font = cardFont(500, 28);
